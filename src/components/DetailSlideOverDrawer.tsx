@@ -363,10 +363,10 @@ export function DetailSlideOverDrawer({
             <div className="border-b border-black/[0.06] px-5 py-3.5">
               <div className="label-meta">PERBANDINGAN HARGA ANTAR DAERAH</div>
               <h3 className="mt-0.5 text-[15px] font-semibold text-[#141413]">
-                Harga di Provinsi Utama Indonesia
+                Harga di 38 Provinsi Indonesia (Sabang–Merauke)
               </h3>
             </div>
-            <div className="overflow-x-auto">
+            <div className="max-h-[340px] overflow-auto">
               <table className="w-full min-w-[540px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-black/[0.08] bg-[#F6F5F2]/80">
