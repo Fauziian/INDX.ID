@@ -144,10 +144,17 @@ export function CommodityCardGrid({
               </p>
             </div>
 
-            {/* Footer Minimalis: Tren Mini */}
+            {/* Footer Minimalis: Tren Mini & Jenis Data */}
             <div className="mt-4 flex items-end justify-between gap-3 border-t border-black/[0.06] pt-3">
-              <div className="text-[11.5px] text-[#666660]">
-                Tren {tfLabel} • Klik rincian
+              <div>
+                <div className="text-[11.5px] text-[#666660]">
+                  Tren {tfLabel} • Klik rincian
+                </div>
+                {item.dataKindLabel && (
+                  <div className="mt-0.5 text-[10.5px] font-medium text-[#1E3A5F]">
+                    {item.dataKindLabel} • {item.sourceName}
+                  </div>
+                )}
               </div>
               <SparklineChart
                 item={item}

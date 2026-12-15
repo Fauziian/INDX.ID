@@ -1,5 +1,6 @@
 import {
   CategoryId,
+  CommodityDataKind,
   CommodityItem,
   DailyPoint,
   IndexSummary,
@@ -88,6 +89,24 @@ function resolveCrudeFeedForItem(
     return { usd: liveFeed.icpUsd, prevUsd: liveFeed.icpPrevUsd };
   }
   return null;
+}
+
+function resolveDataKindLabel(
+  seed: SeedCommodityDefinition,
+  regionId: RegionId
+): CommodityDataKind {
+  if (seed.id === "minyak-mentah-brent" || seed.id === "minyak-mentah-wti") {
+    return "Feed pasar";
+  }
+  if (seed.isGlobalBenchmark || seed.isRegulatedRetail) {
+    return regionId !== "nasional" && getRegionMultiplier(seed, regionId) !== 1
+      ? "Acuan wilayah"
+      : "Rekap berkala";
+  }
+  if (regionId !== "nasional") {
+    return "Acuan wilayah";
+  }
+  return "Rekap harian";
 }
 
 function buildDailyHistory90d(
@@ -322,6 +341,7 @@ function buildCommodityItem(
     isRegulatedRetail: seed.isRegulatedRetail,
     isGlobalBenchmark: seed.isGlobalBenchmark,
     retailPolicyNote: seed.retailPolicyNote,
+    dataKindLabel: resolveDataKindLabel(seed, regionId),
     fuelCostPressure:
       seed.id.startsWith("bbm-") && liveFeed
         ? computeBbmCostPressure(liveFeed)
@@ -488,6 +508,7 @@ export async function getPriceDashboardData(options: {
         pricingBreakdown: breakdown,
         monthlySeries: { ...item.monthlySeries, y2026: updatedY2026 },
         sparkline30d: updatedSpark,
+        dataKindLabel: resolveDataKindLabel(seed, region),
         fuelCostPressure: seed.id.startsWith("bbm-")
           ? computeBbmCostPressure(liveFeed)
           : item.fuelCostPressure,
@@ -700,6 +721,13 @@ export async function generateLiveTickPayload(
       regionalBreakdown: [],
       volatilityNote: seed.volatilityNote,
       seasonalDrivers: seed.seasonalDrivers,
+      isRegulatedRetail: seed.isRegulatedRetail,
+      isGlobalBenchmark: seed.isGlobalBenchmark,
+      retailPolicyNote: seed.retailPolicyNote,
+      dataKindLabel: resolveDataKindLabel(seed, region),
+      fuelCostPressure: seed.id.startsWith("bbm-")
+        ? computeBbmCostPressure(liveFeed)
+        : undefined,
     };
   });
 

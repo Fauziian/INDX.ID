@@ -112,13 +112,13 @@ function pseudoRandomSigned(seed: number): number {
 }
 
 /**
- * Memajukan timestamp sinkronisasi serta mengatur pergerakan mikro pasar pangan lokal
- * hanya ketika mode interval pangan aktif (`liveEnabled = true`), tanpa dikaitkan dengan kurs USD/IDR.
+ * Memajukan timestamp sinkronisasi dari sumber faktual tanpa membuat fluktuasi acak buatan
+ * pada harga pangan, BBM, maupun komoditas ritel lainnya.
  */
 export function advanceGlobalIndonesiaMarketTick(
-  itemIds: string[],
+  _itemIds: string[],
   forceAdvance = false,
-  liveEnabled = false
+  _liveEnabled = false
 ): MarketMacroContext {
   const state = getEngineState();
   const now = Date.now();
@@ -129,33 +129,12 @@ export function advanceGlobalIndonesiaMarketTick(
     state.lastMacroTickAt = new Date(now).toISOString();
 
     const fxSnap = getUsdIdrSnapshot();
-    // Sinkron dengan kurs USD/IDR aplikasi (~Rp 18.427 - 18.431 per USD)
+    // Sinkron dengan kurs USD/IDR aktual tanpa menginjeksikan drift acak pada pangan/BBM
     state.usdIdrBaseRate = fxSnap.rate;
     state.usdIdrRate = fxSnap.rate;
     state.globalCommodityDriftPct = 0;
-
-    if (!liveEnabled) {
-      state.domesticLogisticsDriftPct = 0;
-      state.itemDriftsPct = {};
-    } else {
-      const seq = state.tickSequence;
-      state.domesticLogisticsDriftPct = clamp(
-        state.domesticLogisticsDriftPct * 0.92 +
-          pseudoRandomSigned(seq * 3.1) * 0.08,
-        -0.45,
-        0.45
-      );
-      itemIds.forEach((id, idx) => {
-        const selector = Math.abs(pseudoRandomSigned(seq * 5.7 + idx * 13.1));
-        const prevDrift = state.itemDriftsPct[id] ?? 0;
-        if (selector > 0.45) {
-          const step = pseudoRandomSigned(seq * 7.3 + idx * 17.9) * 0.28;
-          state.itemDriftsPct[id] = clamp(prevDrift * 0.88 + step, -1.2, 1.2);
-        } else {
-          state.itemDriftsPct[id] = prevDrift * 0.96;
-        }
-      });
-    }
+    state.domesticLogisticsDriftPct = 0;
+    state.itemDriftsPct = {};
   }
 
   return getMacroContextSnapshot();
@@ -234,28 +213,12 @@ export function computeAdjustedPriceForItem(params: {
   let domesticDriverDeltaPct = 0;
 
   if (seed.isGlobalBenchmark) {
-    // Minyak mentah dunia (Brent, WTI, ICP): konversi langsung US$/Barel x kurs USD/IDR live
+    // Minyak mentah dunia (Brent, WTI, ICP): konversi faktual US$/Barel x kurs USD/IDR live tanpa drift acak
     const idrPerBarrel = adjustedGlobalUsd * liveUsdIdr;
-    const microOilDrift =
-      state.itemDriftsPct[seed.id] ?? 0;
-    const rawWithMicro =
-      microOilDrift !== 0 ? idrPerBarrel * (1 + (microOilDrift * 0.25) / 100) : idrPerBarrel;
-    adjustedPrice = roundIndonesianPrice(rawWithMicro, seed.unit);
+    adjustedPrice = roundIndonesianPrice(idrPerBarrel, seed.unit);
   } else {
-    const itemLocalDrift = seed.isRegulatedRetail
-      ? 0
-      : state.itemDriftsPct[seed.id] ?? 0;
-    domesticDriverDeltaPct = seed.isRegulatedRetail
-      ? 0
-      : state.domesticLogisticsDriftPct * 0.4 + itemLocalDrift;
-
-    const adjustedRaw =
-      !seed.isRegulatedRetail &&
-      (itemLocalDrift !== 0 || state.domesticLogisticsDriftPct !== 0)
-        ? baseRegionalPrice * (1 + domesticDriverDeltaPct / 100)
-        : baseRegionalPrice;
-
-    adjustedPrice = roundIndonesianPrice(adjustedRaw, seed.unit);
+    // Harga pangan, BBM, Oli & harian langsung mengikuti sumber terkelola / acuan regional tanpa noise acak
+    adjustedPrice = roundIndonesianPrice(baseRegionalPrice, seed.unit);
   }
 
   const prevPrice = previousTickPrice ?? adjustedPrice;

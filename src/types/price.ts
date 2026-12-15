@@ -58,6 +58,12 @@ export type SyncStatus = "live" | "cached" | "fallback";
 
 export type TickDirection = "up" | "down" | "flat";
 
+export type CommodityDataKind =
+  | "Feed pasar"
+  | "Rekap harian"
+  | "Rekap berkala"
+  | "Acuan wilayah";
+
 export interface DailyPoint {
   date: string; // YYYY-MM-DD
   price: number;
@@ -164,6 +170,7 @@ export interface CommodityItem {
   isRegulatedRetail?: boolean;
   isGlobalBenchmark?: boolean;
   retailPolicyNote?: string;
+  dataKindLabel?: CommodityDataKind;
   fuelCostPressure?: FuelCostPressureInfo;
 }
 

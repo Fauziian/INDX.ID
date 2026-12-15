@@ -156,6 +156,17 @@ export function DetailSlideOverDrawer({
                 <span className="font-mono-num rounded border border-black/10 bg-[#F6F5F2] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#141413]">
                   {item.code}
                 </span>
+                {item.dataKindLabel && (
+                  <span
+                    className={`rounded border px-1.5 py-0.5 text-[10.5px] font-semibold ${
+                      item.dataKindLabel === "Feed pasar"
+                        ? "border-[#15803D]/25 bg-[#15803D]/10 text-[#15803D]"
+                        : "border-[#1E3A5F]/20 bg-[#1E3A5F]/[0.08] text-[#1E3A5F]"
+                    }`}
+                  >
+                    {item.dataKindLabel}
+                  </span>
+                )}
                 <span className="label-meta">{item.categoryLabel}</span>
                 <span className="text-black/20">•</span>
                 <span className="label-meta text-[#1E3A5F]">{regionName}</span>
@@ -164,6 +175,14 @@ export function DetailSlideOverDrawer({
                 {item.name}
               </h2>
               <p className="text-[13px] text-[#666660]">{item.shortSpec}</p>
+              <div
+                suppressHydrationWarning
+                className="font-mono-num mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-[#666660]"
+              >
+                <span>Sumber: {item.sourceName}</span>
+                <span>•</span>
+                <span>Terakhir diperbarui: {formatTimestampWIB(item.lastUpdatedAt)}</span>
+              </div>
             </div>
           </div>
 

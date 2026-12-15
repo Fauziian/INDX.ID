@@ -33,7 +33,7 @@ const DEFAULT_BRENT_PREV_USD = 82.85;
 const DEFAULT_ICP_USD = 95.11; // Acuan Kementerian ESDM (Nov 2026)
 const DEFAULT_ICP_PREV_USD = 93.85;
 
-const FEED_CACHE_TTL_MS = 45_000; // 45 detik untuk live crude & CSV/JSON eksternal
+const FEED_CACHE_TTL_MS = 120_000; // Revalidation 2 menit (dalam rentang 1–5 menit) untuk feed pasar minyak & sumber eksternal
 
 const globalForCommodityFeed = globalThis as unknown as {
   __indxLiveCommodityFeed?: FeedCacheState;
