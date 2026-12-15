@@ -134,9 +134,9 @@ export function getDecisionMatrixLabel(action: StockActionRecommendation): {
   code: "INVEST" | "HOLD" | "SELL";
   shortText: string;
 } {
-  if (action === "BUY") return { code: "INVEST", shortText: "INVEST • BELI" };
-  if (action === "HOLD") return { code: "HOLD", shortText: "HOLD • TAHAN" };
-  return { code: "SELL", shortText: "SELL • JUAL" };
+  if (action === "BUY") return { code: "INVEST", shortText: "INVEST • AKUMULASI" };
+  if (action === "HOLD") return { code: "HOLD", shortText: "HOLD • PANTAU" };
+  return { code: "SELL", shortText: "SELL • EVALUASI" };
 }
 
 export function getMarketConditionStyle(condition: StockMarketCondition): string {

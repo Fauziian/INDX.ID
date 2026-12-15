@@ -25,11 +25,11 @@ export type StockMarketCondition = "uptrend" | "downtrend" | "sideways";
 export type StockActionRecommendation = "BUY" | "HOLD" | "SELL";
 
 export type StockActionTierLabel =
-  | "Wajib Beli (Potensi Melesat)"
-  | "Beli (Murah & Dividen Tinggi)"
-  | "Tahan (Hold)"
-  | "Jual (Amankan Profit)"
-  | "Wajib Jual / Hindari";
+  | "Akumulasi Terukur (Potensi Menguat)"
+  | "Akumulasi Bertahap (Valuasi & Dividen)"
+  | "Pantau / Hold"
+  | "Amankan Profit (Bertahap)"
+  | "Waspada / Evaluasi Risiko";
 
 export type VsIhsgAlignment = "aligned" | "contrarian" | "neutral";
 
@@ -116,7 +116,7 @@ export interface StockItem {
   marketCondition: StockMarketCondition;
   marketConditionLabel: string;
   actionRecommendation: StockActionRecommendation;
-  actionLabel: string; // Ringkas: "Wajib Beli" | "Beli" | "Tahan" | "Jual" | "Wajib Jual"
+  actionLabel: string; // Ringkas: "Akumulasi" | "Pantau / Hold" | "Evaluasi Risiko" | "Amankan Profit"
   actionTierLabel: StockActionTierLabel;
   plainReason: string; // 1 kalimat sederhana untuk masyarakat awam
   targetProfitNote: string;

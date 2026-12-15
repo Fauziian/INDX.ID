@@ -335,7 +335,7 @@ export function evaluateActionRuleEngine(
       : `Rp${Math.round(p).toLocaleString("id-ID")}`;
   };
 
-  // 1. Wajib Jual / Hindari (Risiko tinggi atau rugi/jatuh tajam)
+  // 1. Waspada / Evaluasi Risiko (Risiko tinggi atau rugi/jatuh tajam)
   if (
     signal === "downgrade" ||
     !ruleRisk.passed ||
@@ -345,13 +345,13 @@ export function evaluateActionRuleEngine(
       seed.epsTtm !== null && seed.epsTtm < 0
         ? "Perusahaan masih mencatat rugi dan harga rentan turun lebih dalam."
         : sellRating
-        ? "Banyak analis menyarankan jual karena tekanan kinerja masih berlanjut."
-        : "Harga sedang turun tajam hari ini; amankan modal sebelum rugi lebih besar.";
+        ? "Banyak analis menyarankan evaluasi risiko karena tekanan kinerja berlanjut."
+        : "Harga sedang turun tajam hari ini; pertimbangkan batas risiko / stop loss.";
 
     return {
       actionRecommendation: "SELL",
-      actionLabel: "Wajib Jual",
-      actionTierLabel: "Wajib Jual / Hindari",
+      actionLabel: "Evaluasi Risiko",
+      actionTierLabel: "Waspada / Evaluasi Risiko",
       plainReason,
       targetProfitNote: "Tunggu tren berbalik naik di atas rata-rata mingguan",
       stopLossNote: `Batas aman keluar segera di bawah ${formatTarget(0.97)}`,
@@ -360,14 +360,14 @@ export function evaluateActionRuleEngine(
     };
   }
 
-  // 2. Jual (Amankan Profit) — Harga sudah melonjak dengan valuasi P/E ekstrem (>50x)
+  // 2. Amankan Profit (Bertahap) — Valuasi P/E ekstrem (>50x)
   if (hasExtremePe) {
     const plainReason =
-      "Harga saham sudah sangat mahal dibanding labanya; waktunya amankan untung.";
+      "Harga saham sudah tergolong mahal dibanding labanya; pertimbangkan amankan profit bertahap.";
     return {
       actionRecommendation: "SELL",
-      actionLabel: "Jual (Amankan Profit)",
-      actionTierLabel: "Jual (Amankan Profit)",
+      actionLabel: "Amankan Profit",
+      actionTierLabel: "Amankan Profit (Bertahap)",
       plainReason,
       targetProfitNote: `Area ambil untung bertahap di ${formatTarget(1.03)}`,
       stopLossNote: `Amankan profit jika turun menembus ${formatTarget(0.96)}`,
@@ -389,7 +389,7 @@ export function evaluateActionRuleEngine(
     seed.peRatio !== null &&
     seed.peRatio <= 15;
 
-  // 3. Wajib Beli (Potensi Melesat) atau Beli (Murah & Dividen Tinggi)
+  // 3. Akumulasi Terukur atau Akumulasi Bertahap (Valuasi & Dividen)
   if (
     ruleProfit.passed &&
     ruleValuation.passed &&
@@ -399,13 +399,13 @@ export function evaluateActionRuleEngine(
     (liveChangePct >= 0 || isBlueChipVal)
   ) {
     if (isCheapHighDiv && liveChangePct <= 0.5) {
-      const plainReason = `Perusahaan untung, harga tergolong murah, dan bagi dividen ${seed.dividendYieldPct?.toFixed(
+      const plainReason = `Perusahaan untung, valuasi tergolong murah, dan dividen ${seed.dividendYieldPct?.toFixed(
         1
       )}% setahun.`;
       return {
         actionRecommendation: "BUY",
-        actionLabel: "Beli (Murah & Dividen)",
-        actionTierLabel: "Beli (Murah & Dividen Tinggi)",
+        actionLabel: "Akumulasi (Dividen)",
+        actionTierLabel: "Akumulasi Bertahap (Valuasi & Dividen)",
         plainReason,
         targetProfitNote: `Target wajar +12% menuju ${formatTarget(1.12)}`,
         stopLossNote: `Batas risiko (Stop Loss) di ${formatTarget(0.94)}`,
@@ -415,11 +415,11 @@ export function evaluateActionRuleEngine(
     }
 
     const plainReason =
-      "Perusahaan untung, harga masih wajar, dan banyak diminati investor.";
+      "Perusahaan untung, valuasi masih wajar, dan likuiditas mendukung akumulasi bertahap.";
     return {
       actionRecommendation: "BUY",
-      actionLabel: "Wajib Beli",
-      actionTierLabel: "Wajib Beli (Potensi Melesat)",
+      actionLabel: "Akumulasi Terukur",
+      actionTierLabel: "Akumulasi Terukur (Potensi Menguat)",
       plainReason,
       targetProfitNote: `Target kenaikan +15% ke ${formatTarget(1.15)}`,
       stopLossNote: `Batas risiko (Stop Loss) di ${formatTarget(0.94)}`,
@@ -428,13 +428,13 @@ export function evaluateActionRuleEngine(
     };
   }
 
-  // 4. Tahan / Hold
+  // 4. Pantau / Hold
   const plainReason =
     "Perusahaan masih untung dan stabil, tapi belum ada dorongan naik yang kuat.";
   return {
     actionRecommendation: "HOLD",
-    actionLabel: "Tahan (Hold)",
-    actionTierLabel: "Tahan (Hold)",
+    actionLabel: "Pantau / Hold",
+    actionTierLabel: "Pantau / Hold",
     plainReason,
     targetProfitNote: `Tunggu tembus naik ke ${formatTarget(1.06)}`,
     stopLossNote: `Batas waspada jika turun ke ${formatTarget(0.95)}`,

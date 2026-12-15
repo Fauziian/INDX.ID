@@ -49,19 +49,19 @@ export function StockFilterBar({
     },
     {
       id: "action-buy",
-      label: "INVEST (Beli)",
+      label: "INVEST (Akumulasi)",
       count: counts.buyCount,
       tone: "active-green",
     },
     {
       id: "action-hold",
-      label: "HOLD (Tahan)",
+      label: "HOLD (Pantau)",
       count: counts.holdCount,
       tone: "active-slate",
     },
     {
       id: "action-sell",
-      label: "SELL (Jual)",
+      label: "SELL (Evaluasi Risiko)",
       count: counts.sellCount,
       tone: "active-red",
     },

@@ -140,7 +140,7 @@ export function ExecutiveSummaryCards({
                     ({idxOpportunity.name})
                   </span>
                   <span className="tactile-pill shrink-0 rounded bg-[#15803D] px-2 py-0.5 font-mono-num text-[10.5px] font-bold text-white">
-                    Wajib Beli
+                    Akumulasi Terukur
                   </span>
                 </button>
               )}
@@ -158,7 +158,7 @@ export function ExecutiveSummaryCards({
                     ({idxWarning.name})
                   </span>
                   <span className="tactile-pill shrink-0 rounded bg-[#B91C1C] px-2 py-0.5 font-mono-num text-[10.5px] font-bold text-white">
-                    Wajib Jual
+                    Evaluasi Risiko
                   </span>
                 </button>
               )}

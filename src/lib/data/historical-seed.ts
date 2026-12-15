@@ -77,12 +77,20 @@ function buildSeries(
   decPrice: number,
   curve: CurvePreset,
   seedJitter = 0,
-  unit?: string
+  unit?: string,
+  keepFlatMode: "none" | "no-ripple" | "exact-flat" = "none"
 ): number[] {
+  if (keepFlatMode === "exact-flat") {
+    return Array.from({ length: 12 }, () => decPrice);
+  }
   const weights = SEASONAL_CURVES[curve];
   return weights.map((w, idx) => {
-    const ripple = Math.sin((idx + 1) * 1.4 + seedJitter) * 0.008;
-    return idx === 11 ? decPrice : snapSeedPrice(decPrice * (w + ripple), unit);
+    if (idx === 11) return decPrice;
+    const ripple =
+      keepFlatMode === "no-ripple"
+        ? 0
+        : Math.sin((idx + 1) * 1.4 + seedJitter) * 0.008;
+    return snapSeedPrice(decPrice * (w + ripple), unit);
   });
 }
 
@@ -141,11 +149,12 @@ function toSeedItem(spec: CompactFoodSpec, index: number): SeedCommodityDefiniti
     categoryLabel: spec.categoryLabel,
     unit: spec.unit,
     sourceName: spec.sourceName,
-    updateFrequencyLabel: spec.isRegulatedRetail
-      ? `Penyesuaian Berkala • ${spec.sourceName}`
-      : spec.isGlobalBenchmark
-      ? `Pembaruan Pasar • ${spec.sourceName}`
-      : `Pembaruan Langsung • ${spec.sourceName}`,
+    updateFrequencyLabel:
+      spec.isGlobalBenchmark && spec.id !== "icp-minyak-indonesia"
+        ? `Feed Pasar (Revalidasi 2m) • ${spec.sourceName}`
+        : spec.isRegulatedRetail || spec.id === "icp-minyak-indonesia"
+        ? `Rekap Berkala Resmi • ${spec.sourceName}`
+        : `Rekap Harian / Acuan • ${spec.sourceName}`,
     volatilityFactor: spec.volatilityFactor,
     globalRefUsd,
     globalRefUnitLabel: `${spec.unit} (Acuan Dunia)`,
@@ -153,9 +162,39 @@ function toSeedItem(spec: CompactFoodSpec, index: number): SeedCommodityDefiniti
     globalWeight: spec.globalWeight,
     domesticAdjustmentPct,
     domesticFactorLabel: spec.domesticFactorLabel,
-    y2024: buildSeries(spec.price2024, spec.curve, index * 0.7, spec.unit),
-    y2025: buildSeries(spec.price2025, spec.curve, index * 1.1, spec.unit),
-    y2026: buildSeries(spec.price2026, spec.curve, index * 1.3, spec.unit),
+    y2024: buildSeries(
+      spec.price2024,
+      spec.curve,
+      index * 0.7,
+      spec.unit,
+      spec.volatilityFactor === 0
+        ? "exact-flat"
+        : spec.isRegulatedRetail
+        ? "no-ripple"
+        : "none"
+    ),
+    y2025: buildSeries(
+      spec.price2025,
+      spec.curve,
+      index * 1.1,
+      spec.unit,
+      spec.volatilityFactor === 0
+        ? "exact-flat"
+        : spec.isRegulatedRetail
+        ? "no-ripple"
+        : "none"
+    ),
+    y2026: buildSeries(
+      spec.price2026,
+      spec.curve,
+      index * 1.3,
+      spec.unit,
+      spec.volatilityFactor === 0
+        ? "exact-flat"
+        : spec.isRegulatedRetail
+        ? "no-ripple"
+        : "none"
+    ),
     latestDayDeltaPct: spec.latestDayDeltaPct,
     volatilityNote: spec.volatilityNote,
     seasonalDrivers: spec.seasonalDrivers,
@@ -2723,7 +2762,7 @@ const COMPACT_FOOD_SPECS: CompactFoodSpec[] = [
     price2026: 21000,
     latestDayDeltaPct: 0.0,
     curve: "gas",
-    volatilityFactor: 0.0025,
+    volatilityFactor: 0.0,
     globalWeight: 0.52,
     globalRefLabel: "Contract Price Aramco LPG",
     domesticFactorLabel: "HET pangkalan resmi tiap pemerintah daerah & agen",

@@ -114,11 +114,11 @@ export function StockRadarSummaryCards({
                 <span className="text-[12px] text-[#666660]">
                   Aksi:{" "}
                   <strong className="text-[#15803D]">{counts.buyCount}</strong>{" "}
-                  Wajib Beli •{" "}
+                  Akumulasi •{" "}
                   <strong className="text-[#1E3A5F]">{counts.holdCount}</strong>{" "}
-                  Tahan •{" "}
+                  Pantau / Hold •{" "}
                   <strong className="text-[#B91C1C]">{counts.sellCount}</strong>{" "}
-                  Wajib Jual
+                  Evaluasi Risiko
                 </span>
 
                 <button
@@ -185,12 +185,12 @@ export function StockRadarSummaryCards({
               </span>
             </div>
             <div className="text-[12px] text-[#666660]">
-              <strong className="text-[#15803D]">{counts.buyCount}</strong> Wajib
-              Beli •{" "}
+              <strong className="text-[#15803D]">{counts.buyCount}</strong>{" "}
+              Akumulasi •{" "}
               <strong className="text-[#1E3A5F]">{counts.holdCount}</strong>{" "}
-              Tahan •{" "}
+              Pantau / Hold •{" "}
               <strong className="text-[#B91C1C]">{counts.sellCount}</strong>{" "}
-              Wajib Jual
+              Evaluasi Risiko
             </div>
           </div>
         </div>

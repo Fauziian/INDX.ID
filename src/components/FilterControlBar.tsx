@@ -185,7 +185,7 @@ export function FilterControlBar({
         {/* Baris 2: Kontrol Interval Pembaruan Harga Pangan (Off / 1d / 1m / 1j + Refresh) */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-black/[0.06] pt-3">
           <div className="flex flex-wrap items-center gap-2 text-[12px]">
-            <span className="text-[#666660]">Pembaruan Harga Pangan:</span>
+            <span className="text-[#666660]">Sinkronisasi Sumber &amp; Pasar:</span>
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono-num text-[11px] font-semibold ${
                 isFoodLive

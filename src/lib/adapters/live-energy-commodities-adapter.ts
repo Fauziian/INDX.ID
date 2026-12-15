@@ -68,19 +68,50 @@ async function fetchYahooCrudeUsd(symbol: "CL=F" | "BZ=F"): Promise<{
             chartPreviousClose?: number;
             previousClose?: number;
           };
+          indicators?: {
+            quote?: Array<{
+              close?: Array<number | null>;
+            }>;
+          };
         }>;
       };
     };
-    const meta = json?.chart?.result?.[0]?.meta;
-    const price = meta?.regularMarketPrice;
-    const prev = meta?.previousClose ?? meta?.chartPreviousClose ?? price;
-    if (typeof price === "number" && price > 20 && price < 250) {
-      return {
-        price: Number(price.toFixed(2)),
-        prevClose: Number((typeof prev === "number" ? prev : price).toFixed(2)),
-      };
+    const result0 = json?.chart?.result?.[0];
+    const meta = result0?.meta;
+    const rawCloses = result0?.indicators?.quote?.[0]?.close ?? [];
+    const validCloses = rawCloses.filter(
+      (c): c is number => typeof c === "number" && Number.isFinite(c) && c > 20 && c < 250
+    );
+
+    const price =
+      typeof meta?.regularMarketPrice === "number" && meta.regularMarketPrice > 20
+        ? meta.regularMarketPrice
+        : validCloses[validCloses.length - 1];
+
+    if (typeof price !== "number" || price <= 20 || price >= 250) {
+      return null;
     }
-    return null;
+
+    // Prioritaskan penutupan kemarin (1 hari trading sebelumnya), bukan chartPreviousClose (awal rentang 5d)
+    const yesterdayBar =
+      validCloses.length >= 2 ? validCloses[validCloses.length - 2] : undefined;
+    let prevClose =
+      typeof meta?.previousClose === "number" && meta.previousClose > 20
+        ? meta.previousClose
+        : yesterdayBar ??
+          (typeof meta?.chartPreviousClose === "number" &&
+          Math.abs((price - meta.chartPreviousClose) / meta.chartPreviousClose) <= 0.08
+            ? meta.chartPreviousClose
+            : price);
+
+    if (yesterdayBar && Math.abs((price - prevClose) / prevClose) > 0.12) {
+      prevClose = yesterdayBar;
+    }
+
+    return {
+      price: Number(price.toFixed(2)),
+      prevClose: Number(prevClose.toFixed(2)),
+    };
   } catch {
     return null;
   }
