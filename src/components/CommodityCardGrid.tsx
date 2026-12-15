@@ -7,6 +7,7 @@ import {
   formatPlainDiffLabel,
   formatRupiah,
   formatSignedPct,
+  formatUsd,
 } from "@/lib/format";
 import {
   getCommodityImage,
@@ -126,6 +127,11 @@ export function CommodityCardGrid({
                     / {item.unit}
                   </span>
                 </div>
+                {item.isGlobalBenchmark && (
+                  <div className="font-mono-num mt-0.5 text-[11.5px] font-semibold text-[#1E3A5F]">
+                    {formatUsd(item.pricingBreakdown.globalRefUsd)} / Barel • 1 barel ≈ 158,99 L
+                  </div>
+                )}
                 <div className="mt-0.5 font-mono-num text-[11.5px] text-[#666660]">
                   Kemarin: {formatRupiah(item.previousDayPrice)} •{" "}
                   {formatPlainDiffLabel(item.dodNominal, "kemarin")}

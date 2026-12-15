@@ -18,6 +18,12 @@ import {
   SeedCommodityDefinition,
 } from "@/lib/data/historical-seed";
 import { fetchNormalizedFoodPrices } from "@/lib/adapters/bapanas-adapter";
+import {
+  buildCommodityFeedMetadata,
+  computeBbmCostPressure,
+  getLiveEnergyAndCommodityFeed,
+  LiveCrudeAndFeedSnapshot,
+} from "@/lib/adapters/live-energy-commodities-adapter";
 import { priceCache } from "@/lib/cache/price-cache";
 import {
   advanceGlobalIndonesiaMarketTick,
@@ -57,11 +63,31 @@ function getRegionMultiplier(
     return 1;
   }
   if (seed.category === "bbm-oli-energi" && seed.isRegulatedRetail) {
-    // Selisih tipis PBBKB antar-provinsi untuk BBM non-subsidi & pelumas resmi
-    return 1 + (region.foodMultiplier - 1) * 0.25;
+    // Wilayah acuan Jawa Barat & Jabodetabek mengikuti harga fallback SPBU resmi persis (1.0)
+    if (regionId === "dki-jakarta" || regionId === "jawa-barat") {
+      return 1;
+    }
+    return 1 + (region.foodMultiplier - 1) * 0.2;
   }
   const microOffset = deterministicNoise(`${seed.id}-${regionId}`, 7) * 0.016;
   return region.foodMultiplier + microOffset;
+}
+
+function resolveCrudeFeedForItem(
+  seedId: string,
+  liveFeed?: LiveCrudeAndFeedSnapshot
+): { usd: number; prevUsd: number } | null {
+  if (!liveFeed) return null;
+  if (seedId === "minyak-mentah-brent") {
+    return { usd: liveFeed.brentUsd, prevUsd: liveFeed.brentPrevUsd };
+  }
+  if (seedId === "minyak-mentah-wti") {
+    return { usd: liveFeed.wtiUsd, prevUsd: liveFeed.wtiPrevUsd };
+  }
+  if (seedId === "icp-minyak-indonesia") {
+    return { usd: liveFeed.icpUsd, prevUsd: liveFeed.icpPrevUsd };
+  }
+  return null;
 }
 
 function buildDailyHistory90d(
@@ -122,7 +148,8 @@ function buildCommodityItem(
   regionId: RegionId,
   livePriceOverride: number | undefined,
   syncStatus: SyncStatus,
-  fetchedAt: string
+  fetchedAt: string,
+  liveFeed?: LiveCrudeAndFeedSnapshot
 ): CommodityItem {
   const mult = getRegionMultiplier(seed, regionId);
 
@@ -130,23 +157,31 @@ function buildCommodityItem(
   const y2025 = seed.y2025.map((p) => roundIndonesianPrice(p * mult, seed.unit));
   const y2026 = seed.y2026.map((p) => roundIndonesianPrice(p * mult, seed.unit));
 
-  const baseRegionalPrice = livePriceOverride
-    ? roundIndonesianPrice(livePriceOverride, seed.unit)
+  const dynamicOverride = liveFeed?.dynamicPricesById[seed.id];
+  const effectiveOverride = dynamicOverride ?? livePriceOverride;
+  const crudeInfo = resolveCrudeFeedForItem(seed.id, liveFeed);
+
+  const baseRegionalPrice = effectiveOverride
+    ? roundIndonesianPrice(effectiveOverride, seed.unit)
     : y2026[11];
 
   const { adjustedPrice, breakdown } = computeAdjustedPriceForItem({
     seed,
     regionId,
     baseRegionalPrice,
+    liveGlobalUsdOverride: crudeInfo?.usd,
   });
 
   const currentPrice = adjustedPrice;
   y2026[11] = currentPrice;
 
-  const previousDayPrice = roundIndonesianPrice(
-    baseRegionalPrice / (1 + seed.latestDayDeltaPct / 100),
-    seed.unit
-  );
+  const previousDayPrice =
+    crudeInfo && liveFeed
+      ? roundIndonesianPrice(crudeInfo.prevUsd * liveFeed.usdIdrRate, seed.unit)
+      : roundIndonesianPrice(
+          baseRegionalPrice / (1 + seed.latestDayDeltaPct / 100),
+          seed.unit
+        );
   const previousMonthPrice = y2026[10];
   const previousYearPrice = y2025[11];
 
@@ -287,6 +322,10 @@ function buildCommodityItem(
     isRegulatedRetail: seed.isRegulatedRetail,
     isGlobalBenchmark: seed.isGlobalBenchmark,
     retailPolicyNote: seed.retailPolicyNote,
+    fuelCostPressure:
+      seed.id.startsWith("bbm-") && liveFeed
+        ? computeBbmCostPressure(liveFeed)
+        : undefined,
   };
 }
 
@@ -350,6 +389,9 @@ export async function getPriceDashboardData(options: {
   const regionObj = REGIONS.find((r) => r.id === region) ?? REGIONS[0];
 
   await syncExternalFxRateIfDue();
+  const liveFeed = await getLiveEnergyAndCommodityFeed(
+    Boolean(options.forceRefresh)
+  );
 
   if (options.forceRefresh) {
     priceCache.invalidateAll();
@@ -374,24 +416,31 @@ export async function getPriceDashboardData(options: {
   const macro: MarketMacroContext = getMacroContextSnapshot();
 
   if (cached && !options.forceRefresh) {
-    // Tetap sinkronkan harga ke state tick pasar berjalan meski data dasar berasal dari cache
+    // Tetap sinkronkan harga ke state tick pasar & live crude/feed terbaru
     baseItems = cached.value.items.map((item) => {
       const seed = HISTORICAL_SEED_ITEMS.find((s) => s.id === item.id);
       if (!seed) return item;
       const mult = getRegionMultiplier(seed, region);
-      const baseRegional = roundIndonesianPrice(seed.y2026[11] * mult, seed.unit);
+      const dynamicOverride = liveFeed.dynamicPricesById[seed.id];
+      const baseRegional = dynamicOverride
+        ? roundIndonesianPrice(dynamicOverride, seed.unit)
+        : roundIndonesianPrice(seed.y2026[11] * mult, seed.unit);
+      const crudeInfo = resolveCrudeFeedForItem(seed.id, liveFeed);
+
       const { adjustedPrice, breakdown } = computeAdjustedPriceForItem({
         seed,
         regionId: region,
         baseRegionalPrice: baseRegional,
         previousTickPrice: item.currentPrice,
+        liveGlobalUsdOverride: crudeInfo?.usd,
       });
 
-      const dodNominal = adjustedPrice - item.previousDayPrice;
+      const previousDayPrice = crudeInfo
+        ? roundIndonesianPrice(crudeInfo.prevUsd * liveFeed.usdIdrRate, seed.unit)
+        : item.previousDayPrice;
+      const dodNominal = adjustedPrice - previousDayPrice;
       const dodPct =
-        item.previousDayPrice > 0
-          ? (dodNominal / item.previousDayPrice) * 100
-          : 0;
+        previousDayPrice > 0 ? (dodNominal / previousDayPrice) * 100 : 0;
       const momNominal = adjustedPrice - item.previousMonthPrice;
       const momPct =
         item.previousMonthPrice > 0
@@ -403,10 +452,30 @@ export async function getPriceDashboardData(options: {
           ? (yoyNominal / item.previousYearPrice) * 100
           : 0;
 
+      const updatedY2026 = [...item.monthlySeries.y2026];
+      updatedY2026[11] = adjustedPrice;
+      const updatedSpark =
+        item.sparkline30d.length > 0
+          ? [
+              ...item.sparkline30d.slice(0, -1),
+              {
+                ...item.sparkline30d[item.sparkline30d.length - 1],
+                price: adjustedPrice,
+              },
+            ]
+          : item.sparkline30d;
+
       return {
         ...item,
-        syncStatus: item.syncStatus === "live" ? "cached" : item.syncStatus,
+        syncStatus: crudeInfo
+          ? liveFeed.crudeSourceStatus
+          : dynamicOverride
+          ? liveFeed.externalFeedStatus
+          : item.syncStatus === "live"
+          ? "cached"
+          : item.syncStatus,
         previousTickPrice: item.currentPrice,
+        previousDayPrice,
         currentPrice: adjustedPrice,
         dodNominal,
         dodPct,
@@ -417,6 +486,11 @@ export async function getPriceDashboardData(options: {
         high52W: Math.max(item.high52W, adjustedPrice),
         low52W: Math.min(item.low52W, adjustedPrice),
         pricingBreakdown: breakdown,
+        monthlySeries: { ...item.monthlySeries, y2026: updatedY2026 },
+        sparkline30d: updatedSpark,
+        fuelCostPressure: seed.id.startsWith("bbm-")
+          ? computeBbmCostPressure(liveFeed)
+          : item.fuelCostPressure,
       };
     });
     summary = buildSummary(
@@ -437,11 +511,22 @@ export async function getPriceDashboardData(options: {
     generatedAt = new Date().toISOString();
     baseItems = HISTORICAL_SEED_ITEMS.map((seed) => {
       const override = foodSnap.pricesById.get(seed.id);
-      const status =
-        seed.sourceName === "Bapanas"
-          ? foodSnap.bapanasStatus
-          : foodSnap.pihpsStatus;
-      return buildCommodityItem(seed, region, override, status, generatedAt);
+      const hasDynamic = Boolean(liveFeed.dynamicPricesById[seed.id]);
+      const status: SyncStatus = seed.isGlobalBenchmark
+        ? liveFeed.crudeSourceStatus
+        : hasDynamic
+        ? liveFeed.externalFeedStatus
+        : seed.sourceName === "Bapanas"
+        ? foodSnap.bapanasStatus
+        : foodSnap.pihpsStatus;
+      return buildCommodityItem(
+        seed,
+        region,
+        override,
+        status,
+        generatedAt,
+        liveFeed
+      );
     });
 
     summary = buildSummary(baseItems, regionObj.name, generatedAt, {
@@ -488,6 +573,7 @@ export async function getPriceDashboardData(options: {
     cacheTtlRemainingSec: ttlRemainingSec,
     macro,
     summary,
+    feedMeta: buildCommodityFeedMetadata(liveFeed),
     items: filtered,
   };
 }
@@ -508,6 +594,7 @@ export async function generateLiveTickPayload(
   const regionObj = REGIONS.find((r) => r.id === region) ?? REGIONS[0];
 
   await syncExternalFxRateIfDue();
+  const liveFeed = await getLiveEnergyAndCommodityFeed(false);
 
   const macro =
     advanceTick || !liveEnabled
@@ -523,14 +610,19 @@ export async function generateLiveTickPayload(
   // Bangun seluruh item dengan harga tick terbaru untuk menghitung ulang summary & 52W
   const updatedItems: CommodityItem[] = HISTORICAL_SEED_ITEMS.map((seed) => {
     const mult = getRegionMultiplier(seed, region);
-    const baseRegional = roundIndonesianPrice(seed.y2026[11] * mult, seed.unit);
+    const dynamicOverride = liveFeed.dynamicPricesById[seed.id];
+    const baseRegional = dynamicOverride
+      ? roundIndonesianPrice(dynamicOverride, seed.unit)
+      : roundIndonesianPrice(seed.y2026[11] * mult, seed.unit);
     const prevTick = previousPrices.get(seed.id);
+    const crudeInfo = resolveCrudeFeedForItem(seed.id, liveFeed);
 
     const { adjustedPrice, breakdown } = computeAdjustedPriceForItem({
       seed,
       regionId: region,
       baseRegionalPrice: baseRegional,
       previousTickPrice: prevTick,
+      liveGlobalUsdOverride: crudeInfo?.usd,
     });
 
     const y2025 = seed.y2025.map((p) => roundIndonesianPrice(p * mult, seed.unit));
@@ -538,10 +630,12 @@ export async function generateLiveTickPayload(
     const y2024 = seed.y2024.map((p) => roundIndonesianPrice(p * mult, seed.unit));
     y2026[11] = adjustedPrice;
 
-    const previousDayPrice = roundIndonesianPrice(
-      baseRegional / (1 + seed.latestDayDeltaPct / 100),
-      seed.unit
-    );
+    const previousDayPrice = crudeInfo
+      ? roundIndonesianPrice(crudeInfo.prevUsd * liveFeed.usdIdrRate, seed.unit)
+      : roundIndonesianPrice(
+          baseRegional / (1 + seed.latestDayDeltaPct / 100),
+          seed.unit
+        );
     const previousMonthPrice = y2026[10];
     const previousYearPrice = y2025[11];
 

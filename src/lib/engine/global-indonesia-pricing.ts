@@ -6,6 +6,7 @@ import {
   TickDirection,
 } from "@/types/price";
 import { SeedCommodityDefinition } from "@/lib/data/historical-seed";
+import { getUsdIdrSnapshot } from "@/lib/engine/fx-usdidr-engine";
 
 interface LiveMarketEngineState {
   usdIdrBaseRate: number;
@@ -28,9 +29,10 @@ const globalForEngine = globalThis as unknown as {
 };
 
 function createInitialState(): LiveMarketEngineState {
+  const initialFx = getUsdIdrSnapshot().rate || 18431.4;
   return {
-    usdIdrBaseRate: 16240,
-    usdIdrRate: 16240,
+    usdIdrBaseRate: initialFx,
+    usdIdrRate: initialFx,
     globalCommodityDriftPct: 0,
     domesticLogisticsDriftPct: 0,
     itemDriftsPct: {},
@@ -126,8 +128,10 @@ export function advanceGlobalIndonesiaMarketTick(
     state.lastTickMs = now;
     state.lastMacroTickAt = new Date(now).toISOString();
 
-    // Kurs USD/IDR tidak menggerakkan harga pangan per detik/menit
-    state.usdIdrRate = state.usdIdrBaseRate;
+    const fxSnap = getUsdIdrSnapshot();
+    // Sinkron dengan kurs USD/IDR aplikasi (~Rp 18.427 - 18.431 per USD)
+    state.usdIdrBaseRate = fxSnap.rate;
+    state.usdIdrRate = fxSnap.rate;
     state.globalCommodityDriftPct = 0;
 
     if (!liveEnabled) {
@@ -159,15 +163,17 @@ export function advanceGlobalIndonesiaMarketTick(
 
 export function getMacroContextSnapshot(): MarketMacroContext {
   const state = getEngineState();
+  const fxSnap = getUsdIdrSnapshot();
+  const liveUsdIdr = fxSnap.rate || state.usdIdrRate;
+  state.usdIdrRate = liveUsdIdr;
   const usdIdrDeltaPct =
-    state.usdIdrBaseRate > 0
-      ? ((state.usdIdrRate - state.usdIdrBaseRate) / state.usdIdrBaseRate) *
-        100
+    fxSnap.previousClose > 0
+      ? ((liveUsdIdr - fxSnap.previousClose) / fxSnap.previousClose) * 100
       : 0;
 
   return {
-    usdIdrRate: state.usdIdrRate,
-    usdIdrBaseRate: state.usdIdrBaseRate,
+    usdIdrRate: liveUsdIdr,
+    usdIdrBaseRate: fxSnap.previousClose || state.usdIdrBaseRate,
     usdIdrDeltaPct: Number(usdIdrDeltaPct.toFixed(3)),
     globalCommodityIndex: Number(
       (100 + state.globalCommodityDriftPct * 4).toFixed(2)
@@ -184,6 +190,9 @@ export function getMacroContextSnapshot(): MarketMacroContext {
 export function roundIndonesianPrice(raw: number, unit?: string): number {
   if (unit === "kWh") {
     return Math.max(100, Math.round(raw));
+  }
+  if (unit === "Liter") {
+    return Math.max(500, Math.round(raw / 50) * 50);
   }
   if (raw >= 500_000) {
     return Math.round(raw / 1_000) * 1_000;
@@ -206,45 +215,65 @@ export function computeAdjustedPriceForItem(params: {
   regionId: RegionId;
   baseRegionalPrice: number;
   previousTickPrice?: number;
+  liveGlobalUsdOverride?: number;
 }): {
   adjustedPrice: number;
   breakdown: GlobalIndonesiaPricingBreakdown;
 } {
   const state = getEngineState();
-  const { seed, baseRegionalPrice, previousTickPrice } = params;
+  const fxSnap = getUsdIdrSnapshot();
+  const liveUsdIdr = fxSnap.rate || state.usdIdrRate;
+  const { seed, baseRegionalPrice, previousTickPrice, liveGlobalUsdOverride } =
+    params;
 
-  const itemLocalDrift = seed.isRegulatedRetail
-    ? 0
-    : state.itemDriftsPct[seed.id] ?? 0;
-  const domesticDriverDeltaPct = seed.isRegulatedRetail
-    ? 0
-    : state.domesticLogisticsDriftPct * 0.4 + itemLocalDrift;
+  let adjustedPrice: number;
+  let adjustedGlobalUsd =
+    typeof liveGlobalUsdOverride === "number" && liveGlobalUsdOverride > 0
+      ? liveGlobalUsdOverride
+      : seed.globalRefUsd;
+  let domesticDriverDeltaPct = 0;
 
-  const adjustedRaw =
-    !seed.isRegulatedRetail &&
-    (itemLocalDrift !== 0 || state.domesticLogisticsDriftPct !== 0)
-      ? baseRegionalPrice * (1 + domesticDriverDeltaPct / 100)
-      : baseRegionalPrice;
+  if (seed.isGlobalBenchmark) {
+    // Minyak mentah dunia (Brent, WTI, ICP): konversi langsung US$/Barel x kurs USD/IDR live
+    const idrPerBarrel = adjustedGlobalUsd * liveUsdIdr;
+    const microOilDrift =
+      state.itemDriftsPct[seed.id] ?? 0;
+    const rawWithMicro =
+      microOilDrift !== 0 ? idrPerBarrel * (1 + (microOilDrift * 0.25) / 100) : idrPerBarrel;
+    adjustedPrice = roundIndonesianPrice(rawWithMicro, seed.unit);
+  } else {
+    const itemLocalDrift = seed.isRegulatedRetail
+      ? 0
+      : state.itemDriftsPct[seed.id] ?? 0;
+    domesticDriverDeltaPct = seed.isRegulatedRetail
+      ? 0
+      : state.domesticLogisticsDriftPct * 0.4 + itemLocalDrift;
 
-  const adjustedPrice = roundIndonesianPrice(adjustedRaw, seed.unit);
+    const adjustedRaw =
+      !seed.isRegulatedRetail &&
+      (itemLocalDrift !== 0 || state.domesticLogisticsDriftPct !== 0)
+        ? baseRegionalPrice * (1 + domesticDriverDeltaPct / 100)
+        : baseRegionalPrice;
+
+    adjustedPrice = roundIndonesianPrice(adjustedRaw, seed.unit);
+  }
+
   const prevPrice = previousTickPrice ?? adjustedPrice;
   const tickDeltaNominal = adjustedPrice - prevPrice;
   const tickDirection: TickDirection =
     tickDeltaNominal > 0 ? "up" : tickDeltaNominal < 0 ? "down" : "flat";
 
   const usdIdrDeltaPct =
-    state.usdIdrBaseRate > 0
-      ? ((state.usdIdrRate - state.usdIdrBaseRate) / state.usdIdrBaseRate) *
-        100
+    fxSnap.previousClose > 0
+      ? ((liveUsdIdr - fxSnap.previousClose) / fxSnap.previousClose) * 100
       : 0;
 
-  const adjustedGlobalUsd = seed.globalRefUsd;
-  const globalEquivalentIdr = Math.round(adjustedGlobalUsd * state.usdIdrRate);
+  const globalEquivalentIdr = Math.round(adjustedGlobalUsd * liveUsdIdr);
 
   return {
     adjustedPrice,
     breakdown: {
-      usdIdrRate: state.usdIdrRate,
+      usdIdrRate: liveUsdIdr,
       usdIdrDeltaPct: Number(usdIdrDeltaPct.toFixed(3)),
       globalRefUsd: Number(adjustedGlobalUsd.toFixed(2)),
       globalRefUnitLabel: seed.globalRefUnitLabel,

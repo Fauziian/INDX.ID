@@ -171,22 +171,29 @@ export function PriceTerminalDashboard({
 
     if (foodIntervalMode === "off") {
       setFoodStreamConnected(false);
-      // Pulihkan harga harian tetap saat pengguna mematikan mode live
-      void (async () => {
+      // Sync berkala otomatis tiap 45 detik untuk harga minyak dunia (Brent/WTI/ICP), USD/IDR & feed dinamis
+      const syncCommodities = async () => {
+        if (disposed) return;
         try {
           const res = await fetch(
-            `/api/prices/tick?region=${encodeURIComponent(region)}&live=0`
+            `/api/commodities?region=${encodeURIComponent(
+              region
+            )}&timeframe=${encodeURIComponent(timeframe)}`
           );
           if (res.ok && !disposed) {
-            const payload = (await res.json()) as PriceTickPayload;
-            applyTickPayload(payload);
+            const payload = (await res.json()) as PriceDashboardResponse;
+            setDashboard(payload);
+            setSharedMacro(payload.macro);
           }
         } catch {
           // Abaikan bila offline
         }
-      })();
+      };
+      void syncCommodities();
+      const autoSyncId = setInterval(() => void syncCommodities(), 45_000);
       return () => {
         disposed = true;
+        clearInterval(autoSyncId);
       };
     }
 
@@ -253,7 +260,7 @@ export function PriceTerminalDashboard({
         fallbackTimerRef.current = null;
       }
     };
-  }, [isCommoditySection, foodIntervalMode, region, applyTickPayload]);
+  }, [isCommoditySection, foodIntervalMode, region, timeframe, applyTickPayload]);
 
   const handleStockTickSync = useCallback((tick: StockTickPayload) => {
     setSharedMacro((prev) => ({
@@ -385,7 +392,7 @@ export function PriceTerminalDashboard({
           const tickPayload = (await tickRes.json()) as PriceTickPayload;
           applyTickPayload(tickPayload);
         } else {
-          const res = await fetch("/api/prices", {
+          const res = await fetch("/api/commodities", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ region, timeframe }),

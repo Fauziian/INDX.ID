@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { CheckCircle2, Info, ShieldAlert, TrendingDown, TrendingUp, X } from "lucide-react";
+import { CheckCircle2, Fuel, Info, ShieldAlert, TrendingDown, TrendingUp, X } from "lucide-react";
 import { CommodityItem } from "@/types/price";
 import {
   formatPlainDiffLabel,
@@ -255,8 +255,8 @@ export function DetailSlideOverDrawer({
                   Faktor Global (USD) &amp; Biaya Distribusi Indonesia
                 </h3>
               </div>
-              <span className="font-mono-num text-[11.5px] text-[#666660]">
-                Terakhir dicek: {formatTimestampWIB(pb.lastTickAt)}
+              <span suppressHydrationWarning className="font-mono-num text-[11.5px] text-[#666660]">
+                Terakhir diperbarui: {formatTimestampWIB(pb.lastTickAt)}
               </span>
             </div>
 
@@ -273,6 +273,7 @@ export function DetailSlideOverDrawer({
                 </div>
                 <div className="font-mono-num mt-1 text-[16px] font-semibold text-[#141413]">
                   {formatUsd(pb.globalRefUsd)}
+                  {item.isGlobalBenchmark ? " / Barel" : ""}
                 </div>
                 <div className="mt-0.5 text-[12px] text-[#666660]">
                   {pb.globalRefLabel} (setara{" "}
@@ -281,6 +282,12 @@ export function DetailSlideOverDrawer({
                   </span>
                   )
                 </div>
+                {item.isGlobalBenchmark && (
+                  <div className="font-mono-num mt-1 text-[11px] font-medium text-[#1E3A5F]">
+                    1 barel ≈ 158,99 liter (≈{" "}
+                    {formatRupiah(Math.round(item.currentPrice / 158.99))}/L mentah)
+                  </div>
+                )}
               </div>
 
               <div className="p-4">
@@ -304,6 +311,70 @@ export function DetailSlideOverDrawer({
               </div>
             </div>
           </div>
+
+          {/* Indikator Tekanan Biaya BBM (Khusus Item BBM) */}
+          {item.fuelCostPressure && (
+            <div className="editorial-card overflow-hidden rounded-xl">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] bg-[#F6F5F2]/60 px-5 py-3.5">
+                <div className="flex items-center gap-2">
+                  <Fuel className="h-4 w-4 text-[#1E3A5F]" />
+                  <div>
+                    <div className="label-meta">
+                      INDIKATOR TEKANAN BIAYA BBM (BRENT/WTI + KURS USD/IDR)
+                    </div>
+                    <h3 className="text-[15px] font-semibold text-[#141413]">
+                      Tekanan Eksternal Harga BBM
+                    </h3>
+                  </div>
+                </div>
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                    item.fuelCostPressure.level === "Tinggi"
+                      ? "border-[#B91C1C]/25 bg-[#B91C1C]/10 text-[#B91C1C]"
+                      : item.fuelCostPressure.level === "Moderat"
+                      ? "border-[#B45309]/25 bg-[#B45309]/10 text-[#B45309]"
+                      : "border-[#15803D]/25 bg-[#15803D]/10 text-[#15803D]"
+                  }`}
+                >
+                  Tekanan {item.fuelCostPressure.level} (
+                  {item.fuelCostPressure.combinedPressurePct >= 0 ? "+" : ""}
+                  {item.fuelCostPressure.combinedPressurePct.toFixed(1)}%)
+                </span>
+              </div>
+
+              <div className="space-y-3 bg-white p-5">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  <div className="rounded-lg border border-black/[0.07] bg-[#FAF9F6] px-3 py-2.5">
+                    <div className="label-meta">Brent (BZ=F)</div>
+                    <div className="font-mono-num mt-1 text-[14px] font-semibold text-[#141413]">
+                      {formatUsd(item.fuelCostPressure.brentUsd)}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-black/[0.07] bg-[#FAF9F6] px-3 py-2.5">
+                    <div className="label-meta">WTI (CL=F)</div>
+                    <div className="font-mono-num mt-1 text-[14px] font-semibold text-[#141413]">
+                      {formatUsd(item.fuelCostPressure.wtiUsd)}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-black/[0.07] bg-[#FAF9F6] px-3 py-2.5">
+                    <div className="label-meta">ICP (ESDM)</div>
+                    <div className="font-mono-num mt-1 text-[14px] font-semibold text-[#141413]">
+                      {formatUsd(item.fuelCostPressure.icpUsd)}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-black/[0.07] bg-[#FAF9F6] px-3 py-2.5">
+                    <div className="label-meta">Kurs USD/IDR</div>
+                    <div className="font-mono-num mt-1 text-[14px] font-semibold text-[#141413]">
+                      {formatRupiah(item.fuelCostPressure.usdIdrRate)}
+                    </div>
+                  </div>
+                </div>
+                <p className="text-[12.5px] leading-relaxed text-[#141413]">
+                  {item.fuelCostPressure.explanation}
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Skenario Kemungkinan Pergerakan Harga (Jangka Pendek & ~10 Hari ke Depan) */}
           <div className="editorial-card overflow-hidden rounded-xl">

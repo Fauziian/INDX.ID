@@ -102,6 +102,27 @@ export interface GlobalIndonesiaPricingBreakdown {
   lastTickAt: string;
 }
 
+export interface FuelCostPressureInfo {
+  level: "Tinggi" | "Moderat" | "Terkendali";
+  brentUsd: number;
+  wtiUsd: number;
+  icpUsd: number;
+  usdIdrRate: number;
+  combinedPressurePct: number;
+  explanation: string;
+}
+
+export interface CommodityFeedMetadata {
+  brentUsd: number;
+  wtiUsd: number;
+  icpUsd: number;
+  usdIdrRate: number;
+  litersPerBarrel: number;
+  crudeSourceStatus: SyncStatus;
+  externalFeedStatus: SyncStatus;
+  lastSyncedAt: string;
+}
+
 export interface CommodityItem {
   id: string;
   code: string;
@@ -143,6 +164,7 @@ export interface CommodityItem {
   isRegulatedRetail?: boolean;
   isGlobalBenchmark?: boolean;
   retailPolicyNote?: string;
+  fuelCostPressure?: FuelCostPressureInfo;
 }
 
 export interface MarketMacroContext {
@@ -185,6 +207,7 @@ export interface PriceDashboardResponse {
   cacheTtlRemainingSec: number;
   macro: MarketMacroContext;
   summary: IndexSummary;
+  feedMeta?: CommodityFeedMetadata;
   items: CommodityItem[];
 }
 

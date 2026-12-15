@@ -412,6 +412,12 @@ const ID_IMAGE_MAP: Record<string, CommodityImageSpec> = {
     src: "/images/products/bbm-pertamax.jpg",
     objectPosition: "center center",
   },
+  "bbm-pertamax-green-95": {
+    src: "/images/products/bbm-pertalite.jpg",
+    objectPosition: "45% 40%",
+    scale: 1.12,
+    filter: "hue-rotate(15deg) saturate(1.18) contrast(1.06)",
+  },
   "bbm-pertamax-turbo": {
     src: "/images/products/bbm-pertamax.jpg",
     objectPosition: "60% 35%",
@@ -447,6 +453,12 @@ const ID_IMAGE_MAP: Record<string, CommodityImageSpec> = {
   "minyak-mentah-wti": {
     src: "/images/products/minyak-wti.jpg",
     objectPosition: "center center",
+  },
+  "icp-minyak-indonesia": {
+    src: "/images/products/minyak-brent.jpg",
+    objectPosition: "65% 40%",
+    scale: 1.14,
+    filter: "sepia(0.18) saturate(1.15) contrast(1.06)",
   },
 
   // 6. Komoditas & Kebutuhan Harian Lainnya
