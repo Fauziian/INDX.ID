@@ -11,7 +11,7 @@ export const FOOD_CATEGORIES: {
   label: string;
   shortLabel: string;
 }[] = [
-  { id: "semua", label: "Semua Kebutuhan Pokok", shortLabel: "Semua" },
+  { id: "semua", label: "Semua Komoditas & Energi", shortLabel: "Semua" },
   { id: "beras-biji", label: "Beras & Biji-bijian", shortLabel: "Beras & Biji" },
   {
     id: "minyak-gula-gas",
@@ -27,6 +27,16 @@ export const FOOD_CATEGORIES: {
     id: "bumbu-sayur-buah-olahan",
     label: "Bumbu, Sayur, Buah & Olahan",
     shortLabel: "Bumbu, Sayur & Buah",
+  },
+  {
+    id: "bbm-oli-energi",
+    label: "BBM, Oli & Energi Global",
+    shortLabel: "BBM, Oli & Energi",
+  },
+  {
+    id: "harian-lainnya",
+    label: "Kebutuhan Harian & Material",
+    shortLabel: "Harian & Lainnya",
   },
 ];
 

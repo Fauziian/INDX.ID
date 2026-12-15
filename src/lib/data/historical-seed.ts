@@ -26,6 +26,9 @@ export interface SeedCommodityDefinition {
   latestDayDeltaPct: number;
   volatilityNote: string;
   seasonalDrivers: string[];
+  isRegulatedRetail?: boolean;
+  isGlobalBenchmark?: boolean;
+  retailPolicyNote?: string;
 }
 
 type CurvePreset =
@@ -41,7 +44,8 @@ type CurvePreset =
   | "onion"
   | "veg"
   | "fruit"
-  | "processed";
+  | "processed"
+  | "energy";
 
 const SEASONAL_CURVES: Record<CurvePreset, number[]> = {
   rice: [0.97, 1.01, 1.03, 0.99, 0.96, 0.96, 0.97, 0.98, 0.98, 0.98, 0.99, 1.0],
@@ -57,9 +61,11 @@ const SEASONAL_CURVES: Record<CurvePreset, number[]> = {
   veg: [0.96, 0.98, 1.0, 0.97, 0.93, 0.92, 0.94, 0.95, 0.97, 0.98, 0.99, 1.0],
   fruit: [0.95, 0.96, 0.98, 0.97, 0.95, 0.94, 0.96, 0.97, 0.98, 0.99, 0.995, 1.0],
   processed: [0.97, 0.97, 0.98, 0.98, 0.98, 0.98, 0.99, 0.99, 0.995, 0.995, 1.0, 1.0],
+  energy: [0.96, 0.97, 0.98, 0.99, 0.98, 0.97, 0.98, 0.99, 0.995, 1.0, 1.0, 1.0],
 };
 
-function snapSeedPrice(raw: number): number {
+function snapSeedPrice(raw: number, unit?: string): number {
+  if (unit === "kWh") return Math.max(100, Math.round(raw));
   if (raw >= 500_000) return Math.round(raw / 1000) * 1000;
   if (raw >= 50_000) return Math.round(raw / 500) * 500;
   if (raw >= 15_000) return Math.round(raw / 100) * 100;
@@ -69,12 +75,13 @@ function snapSeedPrice(raw: number): number {
 function buildSeries(
   decPrice: number,
   curve: CurvePreset,
-  seedJitter = 0
+  seedJitter = 0,
+  unit?: string
 ): number[] {
   const weights = SEASONAL_CURVES[curve];
   return weights.map((w, idx) => {
     const ripple = Math.sin((idx + 1) * 1.4 + seedJitter) * 0.008;
-    return idx === 11 ? decPrice : snapSeedPrice(decPrice * (w + ripple));
+    return idx === 11 ? decPrice : snapSeedPrice(decPrice * (w + ripple), unit);
   });
 }
 
@@ -100,6 +107,9 @@ interface CompactFoodSpec {
   domesticFactorLabel: string;
   volatilityNote: string;
   seasonalDrivers: string[];
+  isRegulatedRetail?: boolean;
+  isGlobalBenchmark?: boolean;
+  retailPolicyNote?: string;
 }
 
 function toSeedItem(spec: CompactFoodSpec, index: number): SeedCommodityDefinition {
@@ -130,7 +140,11 @@ function toSeedItem(spec: CompactFoodSpec, index: number): SeedCommodityDefiniti
     categoryLabel: spec.categoryLabel,
     unit: spec.unit,
     sourceName: spec.sourceName,
-    updateFrequencyLabel: `Pembaruan Langsung • ${spec.sourceName}`,
+    updateFrequencyLabel: spec.isRegulatedRetail
+      ? `Penyesuaian Berkala • ${spec.sourceName}`
+      : spec.isGlobalBenchmark
+      ? `Pembaruan Pasar • ${spec.sourceName}`
+      : `Pembaruan Langsung • ${spec.sourceName}`,
     volatilityFactor: spec.volatilityFactor,
     globalRefUsd,
     globalRefUnitLabel: `${spec.unit} (Acuan Dunia)`,
@@ -138,12 +152,15 @@ function toSeedItem(spec: CompactFoodSpec, index: number): SeedCommodityDefiniti
     globalWeight: spec.globalWeight,
     domesticAdjustmentPct,
     domesticFactorLabel: spec.domesticFactorLabel,
-    y2024: buildSeries(spec.price2024, spec.curve, index * 0.7),
-    y2025: buildSeries(spec.price2025, spec.curve, index * 1.1),
-    y2026: buildSeries(spec.price2026, spec.curve, index * 1.3),
+    y2024: buildSeries(spec.price2024, spec.curve, index * 0.7, spec.unit),
+    y2025: buildSeries(spec.price2025, spec.curve, index * 1.1, spec.unit),
+    y2026: buildSeries(spec.price2026, spec.curve, index * 1.3, spec.unit),
     latestDayDeltaPct: spec.latestDayDeltaPct,
     volatilityNote: spec.volatilityNote,
     seasonalDrivers: spec.seasonalDrivers,
+    isRegulatedRetail: spec.isRegulatedRetail,
+    isGlobalBenchmark: spec.isGlobalBenchmark,
+    retailPolicyNote: spec.retailPolicyNote,
   };
 }
 
@@ -2358,6 +2375,496 @@ const COMPACT_FOOD_SPECS: CompactFoodSpec[] = [
     seasonalDrivers: [
       "Mengikuti biaya gandum, gula & margarin",
       "Konsumsi sarapan pagi keluarga perkotaan",
+    ],
+  },
+
+  // =========================================================================
+  // 5. BBM, OLI & ENERGI GLOBAL (diletakkan tepat setelah Roti)
+  // =========================================================================
+  {
+    id: "bbm-pertalite",
+    code: "BBM-PRL",
+    name: "Pertalite",
+    shortSpec: "BBM Penugasan RON 90 untuk kendaraan bermotor harian (SPBU Resmi)",
+    thumbnailUrl: "/images/products/bbm-pertalite.jpg",
+    category: "bbm-oli-energi",
+    categoryLabel: "BBM, Oli & Energi Global",
+    unit: "Liter",
+    sourceName: "Kebijakan BBM Resmi",
+    price2024: 10000,
+    price2025: 10000,
+    price2026: 10000,
+    latestDayDeltaPct: 0.0,
+    curve: "energy",
+    volatilityFactor: 0.0,
+    globalWeight: 0.85,
+    globalRefLabel: "MOPS Singapura & Minyak Mentah Brent",
+    domesticFactorLabel: "Tarif resmi subsidi energi pemerintah (stabil nasional)",
+    volatilityNote:
+      "Harga eceran resmi tidak berubah tiap menit; penyesuaian bergantung pada kebijakan energi nasional.",
+    seasonalDrivers: [
+      "Keputusan subsidi & kompensasi energi pemerintah",
+      "Tekanan eksternal dari minyak mentah dunia & kurs USD/IDR",
+    ],
+    isRegulatedRetail: true,
+    retailPolicyNote:
+      "Harga BBM subsidi/penugasan (Pertalite) ditetapkan melalui kebijakan pemerintah dan tidak bergerak otomatis setiap menit. Indikator tren di atas merupakan estimasi skenario kewaspadaan berdasarkan tekanan minyak mentah global dan kurs USD/IDR.",
+  },
+  {
+    id: "bbm-pertamax",
+    code: "BBM-PTX",
+    name: "Pertamax",
+    shortSpec: "BBM non-subsidi RON 92 untuk mesin kompresi harian & injeksi",
+    thumbnailUrl: "/images/products/bbm-pertamax.jpg",
+    category: "bbm-oli-energi",
+    categoryLabel: "BBM, Oli & Energi Global",
+    unit: "Liter",
+    sourceName: "Evaluasi SPBU Berkala",
+    price2024: 12950,
+    price2025: 12400,
+    price2026: 12100,
+    latestDayDeltaPct: 0.0,
+    curve: "energy",
+    volatilityFactor: 0.002,
+    globalWeight: 0.88,
+    globalRefLabel: "MOPS RON 92 & Harga Minyak Brent",
+    domesticFactorLabel: "Evaluasi bulanan SPBU + PBBKB wilayah setempat",
+    volatilityNote:
+      "Umumnya dievaluasi setiap awal bulan mengikuti rata-rata harga minyak mentah dunia dan kurs Rupiah.",
+    seasonalDrivers: [
+      "Pergerakan rata-rata minyak mentah dunia & MOPS bulan sebelumnya",
+      "Perubahan kurs USD/IDR dan tarif pajak bahan bakar daerah (PBBKB)",
+    ],
+    isRegulatedRetail: true,
+    retailPolicyNote:
+      "Harga ritel BBM non-subsidi (Pertamax) dievaluasi secara berkala (umumnya bulanan), bukan bergerak per detik/menit seperti aset bursa. Skenario pergerakan di panel rincian adalah estimasi kewaspadaan berdasarkan acuan minyak dunia dan kurs USD/IDR.",
+  },
+  {
+    id: "bbm-pertamax-turbo",
+    code: "BBM-TRB",
+    name: "Pertamax Turbo",
+    shortSpec: "BBM oktan tinggi RON 98 untuk mesin kompresi tinggi & performa",
+    thumbnailUrl: "/images/products/bbm-pertamax.jpg",
+    category: "bbm-oli-energi",
+    categoryLabel: "BBM, Oli & Energi Global",
+    unit: "Liter",
+    sourceName: "Evaluasi SPBU Berkala",
+    price2024: 14400,
+    price2025: 13800,
+    price2026: 13550,
+    latestDayDeltaPct: 0.0,
+    curve: "energy",
+    volatilityFactor: 0.0022,
+    globalWeight: 0.9,
+    globalRefLabel: "MOPS RON 98 & Brent Crude Oil",
+    domesticFactorLabel: "Penyesuaian bulanan SPBU & selisih PBBKB provinsi",
+    volatilityNote:
+      "Bergerak berkala mengikuti harga komponen oktan tinggi global dan pergerakan kurs USD/IDR.",
+    seasonalDrivers: [
+      "Lonjakan minyak mentah Brent dan biaya pengapalan kilang",
+      "Penguatan atau pelemahan nilai tukar Rupiah terhadap Dolar AS",
+    ],
+    isRegulatedRetail: true,
+    retailPolicyNote:
+      "Harga ritel Pertamax Turbo bersifat penyesuaian berkala (bukan harga live menitan). Skenario pergerakan di bawah adalah estimasi tekanan biaya berbasis harga minyak global dan kurs Rupiah.",
+  },
+  {
+    id: "bbm-solar-biosolar",
+    code: "BBM-SLR",
+    name: "Solar / Biosolar",
+    shortSpec: "BBM diesel bersubsidi B35/B40 Cetane 48 untuk niaga & logistik",
+    thumbnailUrl: "/images/products/bbm-solar.jpg",
+    category: "bbm-oli-energi",
+    categoryLabel: "BBM, Oli & Energi Global",
+    unit: "Liter",
+    sourceName: "Kebijakan BBM Resmi",
+    price2024: 6800,
+    price2025: 6800,
+    price2026: 6800,
+    latestDayDeltaPct: 0.0,
+    curve: "energy",
+    volatilityFactor: 0.0,
+    globalWeight: 0.82,
+    globalRefLabel: "MOPS Gasoil & Harga FAME Sawit",
+    domesticFactorLabel: "Tarif resmi BBM subsidi pemerintah + mandatori biodiesel",
+    volatilityNote:
+      "Sangat stabil di SPBU resmi; menopang ongkos angkut truk barang dan distribusi bahan pokok.",
+    seasonalDrivers: [
+      "Kebijakan subsidi solar dan harga CPO biodiesel domestik",
+      "Tekanan minyak mentah dunia serta kurs USD/IDR",
+    ],
+    isRegulatedRetail: true,
+    retailPolicyNote:
+      "Harga eceran Biosolar ditetapkan secara resmi oleh pemerintah dan tidak bergerak otomatis setiap menit. Indikator skenario hanya menggambarkan potensi tekanan eksternal dari minyak global dan biodiesel.",
+  },
+  {
+    id: "bbm-dexlite",
+    code: "BBM-DXL",
+    name: "Dexlite",
+    shortSpec: "BBM diesel non-subsidi Cetane 51 untuk kendaraan diesel harian",
+    thumbnailUrl: "/images/products/bbm-dex.jpg",
+    category: "bbm-oli-energi",
+    categoryLabel: "BBM, Oli & Energi Global",
+    unit: "Liter",
+    sourceName: "Evaluasi SPBU Berkala",
+    price2024: 14550,
+    price2025: 13700,
+    price2026: 13400,
+    latestDayDeltaPct: 0.0,
+    curve: "energy",
+    volatilityFactor: 0.0022,
+    globalWeight: 0.88,
+    globalRefLabel: "MOPS Gasoil 0.25% Sulfur & Brent",
+    domesticFactorLabel: "Penyesuaian berkala SPBU & logistik daerah",
+    volatilityNote:
+      "Penyesuaian dilakukan berkala per periode evaluasi harga BBM non-subsidi.",
+    seasonalDrivers: [
+      "Permintaan solar industri & musim dingin global",
+      "Perubahan kurs USD/IDR dan harga acuan minyak mentah dunia",
+    ],
+    isRegulatedRetail: true,
+    retailPolicyNote:
+      "Harga ritel Dexlite tidak berubah tiap detik atau menit; perubahan resmi mengikuti evaluasi berkala terhadap minyak mentah dunia dan kurs USD/IDR.",
+  },
+  {
+    id: "bbm-pertamina-dex",
+    code: "BBM-PDX",
+    name: "Pertamina Dex",
+    shortSpec: "BBM diesel performa tinggi Cetane 53 rendah sulfur untuk mesin modern",
+    thumbnailUrl: "/images/products/bbm-dex.jpg",
+    category: "bbm-oli-energi",
+    categoryLabel: "BBM, Oli & Energi Global",
+    unit: "Liter",
+    sourceName: "Evaluasi SPBU Berkala",
+    price2024: 15100,
+    price2025: 14100,
+    price2026: 13800,
+    latestDayDeltaPct: 0.0,
+    curve: "energy",
+    volatilityFactor: 0.0022,
+    globalWeight: 0.9,
+    globalRefLabel: "MOPS Gasoil Ultra-Low Sulfur & Brent",
+    domesticFactorLabel: "Evaluasi bulanan SPBU + pajak daerah",
+    volatilityNote:
+      "Cenderung mengikuti arah harga gasoil Asia dan nilai tukar Rupiah pada periode evaluasi berkala.",
+    seasonalDrivers: [
+      "Pergerakan harga minyak mentah dunia & margin kilang diesel",
+      "Kurs USD/IDR menjelang periode evaluasi awal bulan",
+    ],
+    isRegulatedRetail: true,
+    retailPolicyNote:
+      "Harga ritel Pertamina Dex dievaluasi secara berkala (bukan tick bursa per menit). Indikator skenario membantu membaca tekanan eksternal minyak dunia dan kurs USD/IDR.",
+  },
+  {
+    id: "oli-motor",
+    code: "OLI-MTR",
+    name: "Oli Motor",
+    shortSpec: "Pelumas mesin motor (umum: 10W-30 / 10W-40 / 20W-50) kemasan 0.8L–1L",
+    thumbnailUrl: "/images/products/oli-motor.jpg",
+    category: "bbm-oli-energi",
+    categoryLabel: "BBM, Oli & Energi Global",
+    unit: "Botol 0.8L–1L",
+    sourceName: "Ritel Bengkel Resmi",
+    price2024: 52000,
+    price2025: 54000,
+    price2026: 56000,
+    latestDayDeltaPct: 0.0,
+    curve: "energy",
+    volatilityFactor: 0.0018,
+    globalWeight: 0.68,
+    globalRefLabel: "Base Oil Dunia & Minyak Mentah Brent",
+    domesticFactorLabel: "Pabrik blending pelumas & distribusi bengkel resmi",
+    volatilityNote:
+      "Harga ritel oli sangat stabil dan hanya berubah bertahap jika biaya bahan baku base oil dan kurs naik konsisten.",
+    seasonalDrivers: [
+      "Kenaikan bahan baku base oil dari penyulingan minyak mentah",
+      "Pelemahan kurs USD/IDR & permintaan servis rutin jelang mudik",
+    ],
+    isRegulatedRetail: true,
+    retailPolicyNote:
+      "Harga ritel Oli Motor di bengkel/toko suku cadang tidak berubah otomatis tiap detik atau menit. Perubahan harga bersifat berkala mengikuti biaya bahan baku base oil global dan kurs USD/IDR.",
+  },
+  {
+    id: "oli-mobil",
+    code: "OLI-MBL",
+    name: "Oli Mobil",
+    shortSpec: "Pelumas sintetik mesin mobil (umum: 0W-20 / 5W-30 / 10W-40) galon 4L",
+    thumbnailUrl: "/images/products/oli-mobil.jpg",
+    category: "bbm-oli-energi",
+    categoryLabel: "BBM, Oli & Energi Global",
+    unit: "Galon 4L",
+    sourceName: "Ritel Bengkel Resmi",
+    price2024: 325000,
+    price2025: 335000,
+    price2026: 345000,
+    latestDayDeltaPct: 0.0,
+    curve: "energy",
+    volatilityFactor: 0.0018,
+    globalWeight: 0.72,
+    globalRefLabel: "Synthetic Base Oil & Aditif Impor",
+    domesticFactorLabel: "Impor paket aditif & distribusi bengkel mobil resmi",
+    volatilityNote:
+      "Harga eceran resmi galon 4 Liter relatif stabil dengan penyesuaian bertahap antar-kuartal.",
+    seasonalDrivers: [
+      "Harga minyak mentah dunia, base oil & aditif impor",
+      "Fluktuasi kurs USD/IDR dan musim perjalanan libur panjang",
+    ],
+    isRegulatedRetail: true,
+    retailPolicyNote:
+      "Harga ritel Oli Mobil bersifat penyesuaian katalog berkala (tidak bergerak tiap menit seperti saham). Indikator skenario menggambarkan tekanan dari harga minyak dunia serta kurs USD/IDR.",
+  },
+  {
+    id: "minyak-mentah-brent",
+    code: "OIL-BRT",
+    name: "Minyak Mentah Brent",
+    shortSpec: "Acuan minyak mentah dunia Brent (~$73.60/barel) konversi kurs IDR",
+    thumbnailUrl: "/images/products/minyak-brent.jpg",
+    category: "bbm-oli-energi",
+    categoryLabel: "BBM, Oli & Energi Global",
+    unit: "Barel",
+    sourceName: "Pasar Energi Global",
+    price2024: 1285000,
+    price2025: 1210000,
+    price2026: 1195000,
+    latestDayDeltaPct: -0.42,
+    curve: "energy",
+    volatilityFactor: 0.0085,
+    globalWeight: 1.0,
+    globalRefLabel: "ICE Brent Crude Futures (USD/Barel)",
+    domesticFactorLabel: "Konversi langsung harga barel internasional ke Rupiah",
+    volatilityNote:
+      "Bergerak aktif mengikuti pasar energi global dan menjadi barometer utama tekanan harga BBM & ongkos logistik.",
+    seasonalDrivers: [
+      "Keputusan kuota produksi OPEC+ dan geopolitik energi global",
+      "Permintaan bahan bakar industri Asia & pergerakan kurs USD/IDR",
+    ],
+    isGlobalBenchmark: true,
+    retailPolicyNote:
+      "Minyak Mentah Brent merupakan acuan pasar global (bukan harga eceran SPBU). Pergerakannya memengaruhi tekanan penyesuaian BBM dan pelumas di dalam negeri.",
+  },
+  {
+    id: "minyak-mentah-wti",
+    code: "OIL-WTI",
+    name: "Minyak Mentah WTI",
+    shortSpec: "Acuan minyak mentah AS West Texas Intermediate (~$69.30/barel)",
+    thumbnailUrl: "/images/products/minyak-wti.jpg",
+    category: "bbm-oli-energi",
+    categoryLabel: "BBM, Oli & Energi Global",
+    unit: "Barel",
+    sourceName: "Pasar Energi Global",
+    price2024: 1215000,
+    price2025: 1145000,
+    price2026: 1125000,
+    latestDayDeltaPct: -0.35,
+    curve: "energy",
+    volatilityFactor: 0.0085,
+    globalWeight: 1.0,
+    globalRefLabel: "NYMEX WTI Crude Futures (USD/Barel)",
+    domesticFactorLabel: "Konversi langsung acuan minyak mentah AS ke Rupiah",
+    volatilityNote:
+      "Fluktuatif setiap hari perdagangan energi dunia; menjadi pembanding utama Brent untuk arah biaya energi.",
+    seasonalDrivers: [
+      "Data cadangan minyak mingguan AS & produksi serpih (shale oil)",
+      "Ekspektasi ekonomi global serta kekuatan kurs Dolar AS",
+    ],
+    isGlobalBenchmark: true,
+    retailPolicyNote:
+      "Minyak Mentah WTI adalah acuan pasar berjangka global (USD/Barel yang dikonversi ke Rupiah). Perubahan tajam WTI biasanya memicu kehati-hatian terhadap biaya BBM dan logistik.",
+  },
+
+  // =========================================================================
+  // 6. KOMODITAS & KEBUTUHAN HARIAN LAINNYA
+  // =========================================================================
+  {
+    id: "lpg-3kg-energi",
+    code: "LPG-SUB",
+    name: "LPG 3 kg",
+    shortSpec: "Tabung gas subsidi 3 kg isi ulang pangkalan resmi / HET daerah",
+    thumbnailUrl: "/images/products/gas-elpiji.jpg",
+    category: "harian-lainnya",
+    categoryLabel: "Kebutuhan Harian & Material",
+    unit: "Tabung",
+    sourceName: "HET Pangkalan Resmi",
+    price2024: 19500,
+    price2025: 20500,
+    price2026: 21000,
+    latestDayDeltaPct: 0.0,
+    curve: "gas",
+    volatilityFactor: 0.0025,
+    globalWeight: 0.52,
+    globalRefLabel: "Contract Price Aramco LPG",
+    domesticFactorLabel: "HET pangkalan resmi tiap pemerintah daerah & agen",
+    volatilityNote:
+      "Harga pangkalan resmi mengikuti HET daerah; harga eceran tingkat warung dapat berbeda sedikit karena ongkos antar.",
+    seasonalDrivers: [
+      "Kenaikan CP Aramco & kurs USD/IDR (beban subsidi energi)",
+      "Peningkatan konsumsi rumah tangga & UMKM kuliner jelang hari besar",
+    ],
+    isRegulatedRetail: true,
+    retailPolicyNote:
+      "Harga pangkalan LPG 3 kg mengikuti HET resmi pemerintah daerah dan tidak berfluktuasi per detik/menit.",
+  },
+  {
+    id: "bright-gas-non-subsidi",
+    code: "LPG-BRT",
+    name: "Bright Gas / LPG Non-Subsidi",
+    shortSpec: "Isi ulang tabung Bright Gas 5.5 kg / LPG non-subsidi rumah tangga",
+    thumbnailUrl: "/images/products/bright-gas.jpg",
+    category: "harian-lainnya",
+    categoryLabel: "Kebutuhan Harian & Material",
+    unit: "Tabung",
+    sourceName: "Agen LPG Resmi",
+    price2024: 92000,
+    price2025: 94000,
+    price2026: 96000,
+    latestDayDeltaPct: 0.0,
+    curve: "gas",
+    volatilityFactor: 0.002,
+    globalWeight: 0.78,
+    globalRefLabel: "CP Aramco Propana-Butana Dunia",
+    domesticFactorLabel: "Penyesuaian berkala agen resmi & ongkos kirim SPBE",
+    volatilityNote:
+      "Dievaluasi secara berkala mengikuti rata-rata harga LPG global (CP Aramco) dan kurs Rupiah.",
+    seasonalDrivers: [
+      "Pergerakan CP Aramco bulanan dan kurs USD/IDR",
+      "Ongkos angkut pengisian dari SPBE ke agen wilayah",
+    ],
+    isRegulatedRetail: true,
+    retailPolicyNote:
+      "Harga isi ulang Bright Gas / LPG Non-Subsidi disesuaikan secara berkala dan tidak bergerak otomatis setiap menit.",
+  },
+  {
+    id: "token-listrik-pln",
+    code: "PLN-TKN",
+    name: "Token Listrik PLN",
+    shortSpec: "Acuan tarif listrik prabayar rumah tangga R-1 nonsubsidi 1.300–2.200 VA",
+    thumbnailUrl: "/images/products/token-pln.jpg",
+    category: "harian-lainnya",
+    categoryLabel: "Kebutuhan Harian & Material",
+    unit: "kWh",
+    sourceName: "Tarif Resmi PLN",
+    price2024: 1445,
+    price2025: 1445,
+    price2026: 1445,
+    latestDayDeltaPct: 0.0,
+    curve: "energy",
+    volatilityFactor: 0.0,
+    globalWeight: 0.35,
+    globalRefLabel: "Batu Bara Acuan & Kurs USD/IDR (Tariff Adjustment)",
+    domesticFactorLabel: "Penetapan tarif tenaga listrik triwulanan pemerintah",
+    volatilityNote:
+      "Tarif dasar per kWh ditetapkan pemerintah per kuartal dan sangat stabil bagi rumah tangga.",
+    seasonalDrivers: [
+      "Evaluasi triwulanan ICP minyak, kurs USD/IDR, inflasi & harga batu bara",
+      "Kebijakan subsidi & kompensasi tarif tenaga listrik nasional",
+    ],
+    isRegulatedRetail: true,
+    retailPolicyNote:
+      "Tarif Token Listrik PLN per kWh ditetapkan resmi per kuartal (tidak berubah harian/menitan).",
+  },
+  {
+    id: "semen-sak",
+    code: "SMN-40K",
+    name: "Semen",
+    shortSpec: "Semen Portland bangunan kemasan zak standar 40 kg – 50 kg",
+    thumbnailUrl: "/images/products/semen-sak.jpg",
+    category: "harian-lainnya",
+    categoryLabel: "Kebutuhan Harian & Material",
+    unit: "Zak",
+    sourceName: "Toko Bahan Bangunan",
+    price2024: 61000,
+    price2025: 62500,
+    price2026: 63500,
+    latestDayDeltaPct: 0.0,
+    curve: "processed",
+    volatilityFactor: 0.003,
+    globalWeight: 0.25,
+    globalRefLabel: "Harga Batu Bara & Energi Pabrik Semen",
+    domesticFactorLabel: "Ongkos angkut truk & logistik ke toko material daerah",
+    volatilityNote:
+      "Stabil di kota pabrik Jawa namun meningkat signifikan di luar Jawa akibat biaya transportasi laut/darat.",
+    seasonalDrivers: [
+      "Puncak pembangunan & renovasi rumah saat musim kemarau",
+      "Biaya angkut logistik (Solar) dan harga energi pembakaran klinker",
+    ],
+    isRegulatedRetail: true,
+  },
+  {
+    id: "air-galon-isi-ulang",
+    code: "AIR-GLN",
+    name: "Air Minum Galon Isi Ulang",
+    shortSpec: "Air minum isi ulang galon 19 Liter (depot standar & bermerek)",
+    thumbnailUrl: "/images/products/galon-air.jpg",
+    category: "harian-lainnya",
+    categoryLabel: "Kebutuhan Harian & Material",
+    unit: "Galon",
+    sourceName: "Depot & Agen Harian",
+    price2024: 19000,
+    price2025: 20000,
+    price2026: 20500,
+    latestDayDeltaPct: 0.0,
+    curve: "processed",
+    volatilityFactor: 0.0025,
+    globalWeight: 0.08,
+    globalRefLabel: "Bahan Tutup Polimer & Segel Kemasan",
+    domesticFactorLabel: "Sumber mata air, filtrasi RO & ongkos antar rumah",
+    volatilityNote:
+      "Rata-rata gabungan depot air minum isi ulang (Rp6rb–Rp8rb) dan galon bermerek resmi (Rp20rb–Rp22rb).",
+    seasonalDrivers: [
+      "Kenaikan permintaan air minum saat cuaca panas/kemarau panjang",
+      "Biaya pengantaran armada agen air mineral lokal",
+    ],
+  },
+  {
+    id: "sabun-cuci-deterjen",
+    code: "DTJ-CUCI",
+    name: "Sabun Cuci / Deterjen",
+    shortSpec: "Deterjen bubuk/cair cuci pakaian kemasan 700g – 800g",
+    thumbnailUrl: "/images/products/deterjen-cuci.jpg",
+    category: "harian-lainnya",
+    categoryLabel: "Kebutuhan Harian & Material",
+    unit: "Bungkus",
+    sourceName: "Ritel Resmi",
+    price2024: 20500,
+    price2025: 21000,
+    price2026: 21500,
+    latestDayDeltaPct: 0.0,
+    curve: "processed",
+    volatilityFactor: 0.0025,
+    globalWeight: 0.42,
+    globalRefLabel: "Bahan Surfaktan & Kemasan Petrokimia",
+    domesticFactorLabel: "Produksi barang konsumen nasional & promo ritel modern",
+    volatilityNote:
+      "Relatif stabil dengan variasi promo mingguan di minimarket dan pasar tradisional.",
+    seasonalDrivers: [
+      "Biaya bahan kimia turunan minyak/petrokimia & plastik kemasan",
+      "Program diskon berkala jaringan ritel minimarket",
+    ],
+  },
+  {
+    id: "garam-dapur",
+    code: "GRM-DPR",
+    name: "Garam Dapur",
+    shortSpec: "Garam konsumsi beryodium halus kemasan rumah tangga 250g",
+    thumbnailUrl: "/images/products/garam-dapur.jpg",
+    category: "harian-lainnya",
+    categoryLabel: "Kebutuhan Harian & Material",
+    unit: "Bungkus",
+    sourceName: "Pasar Rakyat",
+    price2024: 4200,
+    price2025: 4400,
+    price2026: 4500,
+    latestDayDeltaPct: 0.0,
+    curve: "processed",
+    volatilityFactor: 0.003,
+    globalWeight: 0.12,
+    globalRefLabel: "Harga Garam Industri & Impor Bahan Baku",
+    domesticFactorLabel: "Cuaca tambak garam rakyat di Madura, Pati & Cirebon",
+    volatilityNote:
+      "Sangat terjangkau; sedikit menguat apabila musim hujan panjang mengganggu panen garam tambak.",
+    seasonalDrivers: [
+      "Curah hujan tinggi yang mengurangi masa penguapan air laut tambak",
+      "Kebutuhan rutin dapur rumah tangga & industri pengolahan ikan asin",
     ],
   },
 ];

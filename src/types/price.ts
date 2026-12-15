@@ -3,7 +3,9 @@ export type CategoryId =
   | "beras-biji"
   | "minyak-gula-gas"
   | "daging-telur-ikan-susu"
-  | "bumbu-sayur-buah-olahan";
+  | "bumbu-sayur-buah-olahan"
+  | "bbm-oli-energi"
+  | "harian-lainnya";
 
 export type RegionId =
   | "nasional"
@@ -138,6 +140,9 @@ export interface CommodityItem {
   regionalBreakdown: RegionalPriceItem[];
   volatilityNote: string;
   seasonalDrivers: string[];
+  isRegulatedRetail?: boolean;
+  isGlobalBenchmark?: boolean;
+  retailPolicyNote?: string;
 }
 
 export interface MarketMacroContext {

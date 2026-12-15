@@ -74,7 +74,7 @@ export function ExecutiveSummaryCards({
             )}
           </div>
           <div className="mt-3 flex items-center gap-1 text-[12px] font-semibold text-[#1E3A5F]">
-            <span>Lihat semua {foodItems.length} bahan pangan</span>
+            <span>Lihat semua {foodItems.length} komoditas &amp; energi</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </div>
         </button>

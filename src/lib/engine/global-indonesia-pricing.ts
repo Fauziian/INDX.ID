@@ -181,7 +181,10 @@ export function getMacroContextSnapshot(): MarketMacroContext {
   };
 }
 
-export function roundIndonesianPrice(raw: number, _unit?: string): number {
+export function roundIndonesianPrice(raw: number, unit?: string): number {
+  if (unit === "kWh") {
+    return Math.max(100, Math.round(raw));
+  }
   if (raw >= 500_000) {
     return Math.round(raw / 1_000) * 1_000;
   }
@@ -210,12 +213,16 @@ export function computeAdjustedPriceForItem(params: {
   const state = getEngineState();
   const { seed, baseRegionalPrice, previousTickPrice } = params;
 
-  const itemLocalDrift = state.itemDriftsPct[seed.id] ?? 0;
-  const domesticDriverDeltaPct =
-    state.domesticLogisticsDriftPct * 0.4 + itemLocalDrift;
+  const itemLocalDrift = seed.isRegulatedRetail
+    ? 0
+    : state.itemDriftsPct[seed.id] ?? 0;
+  const domesticDriverDeltaPct = seed.isRegulatedRetail
+    ? 0
+    : state.domesticLogisticsDriftPct * 0.4 + itemLocalDrift;
 
   const adjustedRaw =
-    itemLocalDrift !== 0 || state.domesticLogisticsDriftPct !== 0
+    !seed.isRegulatedRetail &&
+    (itemLocalDrift !== 0 || state.domesticLogisticsDriftPct !== 0)
       ? baseRegionalPrice * (1 + domesticDriverDeltaPct / 100)
       : baseRegionalPrice;
 

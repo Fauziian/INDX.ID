@@ -48,6 +48,18 @@ function getRegionMultiplier(
 ): number {
   const region = REGIONS.find((r) => r.id === regionId) ?? REGIONS[0];
   if (regionId === "nasional") return 1;
+  if (
+    seed.isGlobalBenchmark ||
+    seed.id === "bbm-pertalite" ||
+    seed.id === "bbm-solar-biosolar" ||
+    seed.id === "token-listrik-pln"
+  ) {
+    return 1;
+  }
+  if (seed.category === "bbm-oli-energi" && seed.isRegulatedRetail) {
+    // Selisih tipis PBBKB antar-provinsi untuk BBM non-subsidi & pelumas resmi
+    return 1 + (region.foodMultiplier - 1) * 0.25;
+  }
   const microOffset = deterministicNoise(`${seed.id}-${regionId}`, 7) * 0.016;
   return region.foodMultiplier + microOffset;
 }
@@ -272,6 +284,9 @@ function buildCommodityItem(
     regionalBreakdown,
     volatilityNote: seed.volatilityNote,
     seasonalDrivers: seed.seasonalDrivers,
+    isRegulatedRetail: seed.isRegulatedRetail,
+    isGlobalBenchmark: seed.isGlobalBenchmark,
+    retailPolicyNote: seed.retailPolicyNote,
   };
 }
 

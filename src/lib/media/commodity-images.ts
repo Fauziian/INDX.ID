@@ -402,6 +402,84 @@ const ID_IMAGE_MAP: Record<string, CommodityImageSpec> = {
     src: "/images/products/mie-roti.jpg",
     objectPosition: "center center",
   },
+
+  // 5. BBM, Oli & Energi Global (setelah Roti)
+  "bbm-pertalite": {
+    src: "/images/products/bbm-pertalite.jpg",
+    objectPosition: "center center",
+  },
+  "bbm-pertamax": {
+    src: "/images/products/bbm-pertamax.jpg",
+    objectPosition: "center center",
+  },
+  "bbm-pertamax-turbo": {
+    src: "/images/products/bbm-pertamax.jpg",
+    objectPosition: "60% 35%",
+    scale: 1.14,
+    filter: "hue-rotate(-25deg) contrast(1.08) saturate(1.12)",
+  },
+  "bbm-solar-biosolar": {
+    src: "/images/products/bbm-solar.jpg",
+    objectPosition: "center center",
+  },
+  "bbm-dexlite": {
+    src: "/images/products/bbm-dex.jpg",
+    objectPosition: "center center",
+  },
+  "bbm-pertamina-dex": {
+    src: "/images/products/bbm-dex.jpg",
+    objectPosition: "35% 45%",
+    scale: 1.14,
+    filter: "brightness(0.95) contrast(1.1) saturate(1.15)",
+  },
+  "oli-motor": {
+    src: "/images/products/oli-motor.jpg",
+    objectPosition: "center center",
+  },
+  "oli-mobil": {
+    src: "/images/products/oli-mobil.jpg",
+    objectPosition: "center center",
+  },
+  "minyak-mentah-brent": {
+    src: "/images/products/minyak-brent.jpg",
+    objectPosition: "center center",
+  },
+  "minyak-mentah-wti": {
+    src: "/images/products/minyak-wti.jpg",
+    objectPosition: "center center",
+  },
+
+  // 6. Komoditas & Kebutuhan Harian Lainnya
+  "lpg-3kg-energi": {
+    src: "/images/products/gas-elpiji.jpg",
+    objectPosition: "center 35%",
+    scale: 1.08,
+    filter: "hue-rotate(90deg) saturate(1.15)",
+  },
+  "bright-gas-non-subsidi": {
+    src: "/images/products/bright-gas.jpg",
+    objectPosition: "center center",
+  },
+  "token-listrik-pln": {
+    src: "/images/products/token-pln.jpg",
+    objectPosition: "center center",
+  },
+  "semen-sak": {
+    src: "/images/products/semen-sak.jpg",
+    objectPosition: "center center",
+  },
+  "air-galon-isi-ulang": {
+    src: "/images/products/galon-air.jpg",
+    objectPosition: "center center",
+  },
+  "sabun-cuci-deterjen": {
+    src: "/images/products/deterjen-cuci.jpg",
+    objectPosition: "center center",
+  },
+  "garam-dapur": {
+    src: "/images/products/garam-dapur.jpg",
+    objectPosition: "center center",
+  },
 };
 
 const CATEGORY_FALLBACK: Record<Exclude<CategoryId, "semua">, string> = {
@@ -409,6 +487,8 @@ const CATEGORY_FALLBACK: Record<Exclude<CategoryId, "semua">, string> = {
   "minyak-gula-gas": "/images/products/minyak-botol.jpg",
   "daging-telur-ikan-susu": "/images/products/daging-sapi.jpg",
   "bumbu-sayur-buah-olahan": "/images/products/sayuran-hijau.jpg",
+  "bbm-oli-energi": "/images/products/bbm-pertamax.jpg",
+  "harian-lainnya": "/images/products/bright-gas.jpg",
 };
 
 /**
@@ -454,6 +534,21 @@ export function getCommodityImage(input: {
   }
   if (lower.includes("cabai")) {
     return { src: "/images/products/cabai-rawit.jpg", objectPosition: "center" };
+  }
+  if (lower.includes("pertalite")) {
+    return { src: "/images/products/bbm-pertalite.jpg", objectPosition: "center" };
+  }
+  if (lower.includes("pertamax")) {
+    return { src: "/images/products/bbm-pertamax.jpg", objectPosition: "center" };
+  }
+  if (lower.includes("solar") || lower.includes("dex")) {
+    return { src: "/images/products/bbm-solar.jpg", objectPosition: "center" };
+  }
+  if (lower.includes("oli")) {
+    return { src: "/images/products/oli-motor.jpg", objectPosition: "center" };
+  }
+  if (lower.includes("brent") || lower.includes("wti")) {
+    return { src: "/images/products/minyak-brent.jpg", objectPosition: "center" };
   }
 
   return {

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { X } from "lucide-react";
+import { CheckCircle2, Info, ShieldAlert, TrendingDown, TrendingUp, X } from "lucide-react";
 import { CommodityItem } from "@/types/price";
 import {
   formatPlainDiffLabel,
@@ -59,6 +59,74 @@ export function DetailSlideOverDrawer({
       : `Sekitar ${domesticWeightPct}% harga barang ini ditentukan oleh kondisi pasokan panen, cuaca, dan ongkos angkut di Indonesia, sedangkan ${pb.globalWeightPct}% sisanya mengikuti acuan pasar dunia (${formatUsd(
           pb.globalRefUsd
         )}) dan kurs Rupiah.`;
+
+  // Indikator skenario kemungkinan naik / stabil / turun (jangka pendek & ~10 hari ke depan)
+  const scenarioData = (() => {
+    const mom = item.momPct;
+    const dod = item.dodPct;
+    const isReg = Boolean(item.isRegulatedRetail);
+    const fxPressure = pb.usdIdrRate >= 16500 ? 1 : 0;
+
+    if (isReg) {
+      const upScore = Math.min(45, Math.max(15, 22 + fxPressure * 12 + (mom > 0.5 ? 8 : 0)));
+      const downScore = Math.min(25, Math.max(10, mom < -0.5 ? 20 : 12));
+      const stableScore = 100 - upScore - downScore;
+      return {
+        dominant: "Stabil Berkala",
+        dominantCls: "border-[#1E3A5F]/25 bg-[#1E3A5F]/10 text-[#1E3A5F]",
+        upPct: upScore,
+        stablePct: stableScore,
+        downPct: downScore,
+        shortTermNote:
+          "Harga ritel cenderung tetap stabil harian selama belum ada pengumuman evaluasi berkala.",
+        tenDayNote:
+          fxPressure > 0
+            ? "Dalam 10 hari ke depan tetap perlu mewaspadai tekanan kurs USD/IDR & minyak mentah dunia menjelang periode penyesuaian berikutnya."
+            : "Skenario utama tetap stabil hingga tanggal evaluasi berkala berikutnya bila minyak dunia & kurs Rupiah terkendali.",
+      };
+    }
+
+    const pressure = dod * 4 + mom * 1.8 + fxPressure * 4;
+    const upScore = Math.round(Math.min(72, Math.max(18, 34 + pressure)));
+    const downScore = Math.round(Math.min(68, Math.max(14, 28 - pressure * 0.85)));
+    const stableScore = Math.max(10, 100 - upScore - downScore);
+    const normUp = Math.round((upScore / (upScore + downScore + stableScore)) * 100);
+    const normDown = Math.round((downScore / (upScore + downScore + stableScore)) * 100);
+    const normStable = 100 - normUp - normDown;
+
+    const dominant =
+      normUp >= normStable && normUp >= normDown
+        ? "Berpeluang Menguat / Naik"
+        : normDown > normUp && normDown >= normStable
+        ? "Berpeluang Terkoreksi / Turun"
+        : "Cenderung Stabil";
+    const dominantCls =
+      dominant.includes("Naik")
+        ? "border-[#B91C1C]/25 bg-[#B91C1C]/10 text-[#B91C1C]"
+        : dominant.includes("Turun")
+        ? "border-[#15803D]/25 bg-[#15803D]/10 text-[#15803D]"
+        : "border-[#1E3A5F]/25 bg-[#1E3A5F]/10 text-[#1E3A5F]";
+
+    return {
+      dominant,
+      dominantCls,
+      upPct: normUp,
+      stablePct: normStable,
+      downPct: normDown,
+      shortTermNote:
+        dod > 0.2
+          ? "Momentum jangka pendek menunjukkan tekanan kenaikan pasokan/permintaan."
+          : dod < -0.2
+          ? "Momentum jangka pendek sedikit melandai seiring tambahan pasokan."
+          : "Pergerakan harian relatif tenang tanpa lonjakan mendadak.",
+      tenDayNote:
+        normUp > 45
+          ? "Skenario ~10 hari ke depan: waspadai potensi kenaikan lanjutan jika permintaan atau biaya distribusi meningkat."
+          : normDown > 42
+          ? "Skenario ~10 hari ke depan: peluang penurunan bertahap terbuka apabila pasokan lancar."
+          : "Skenario ~10 hari ke depan: diproyeksikan bergerak terbatas di kisaran rata-rata bulanan.",
+    };
+  })();
 
   return (
     <div
@@ -234,6 +302,113 @@ export function DetailSlideOverDrawer({
                   {pb.domesticFactorLabel}
                 </div>
               </div>
+            </div>
+          </div>
+
+          {/* Skenario Kemungkinan Pergerakan Harga (Jangka Pendek & ~10 Hari ke Depan) */}
+          <div className="editorial-card overflow-hidden rounded-xl">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] bg-[#F6F5F2]/60 px-5 py-3.5">
+              <div>
+                <div className="label-meta">
+                  INDIKATOR SKENARIO PERGERAKAN (JANGKA PENDEK &amp; ~10 HARI KE DEPAN)
+                </div>
+                <h3 className="text-[15px] font-semibold text-[#141413]">
+                  Estimasi Arah Kewaspadaan Harga
+                </h3>
+              </div>
+              <span
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${scenarioData.dominantCls}`}
+              >
+                {scenarioData.dominant}
+              </span>
+            </div>
+
+            <div className="space-y-3.5 bg-white p-5">
+              {/* Bar Probabilitas Skenario */}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <div className="rounded-lg border border-[#B91C1C]/20 bg-[#B91C1C]/[0.04] p-3">
+                  <div className="flex items-center justify-between text-[11.5px] font-semibold text-[#B91C1C]">
+                    <span className="inline-flex items-center gap-1">
+                      <TrendingUp className="h-3.5 w-3.5" />
+                      Kemungkinan Naik
+                    </span>
+                    <span className="font-mono-num">{scenarioData.upPct}%</span>
+                  </div>
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-black/5">
+                    <div
+                      className="h-full bg-[#B91C1C]"
+                      style={{ width: `${scenarioData.upPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-[#1E3A5F]/20 bg-[#1E3A5F]/[0.04] p-3">
+                  <div className="flex items-center justify-between text-[11.5px] font-semibold text-[#1E3A5F]">
+                    <span className="inline-flex items-center gap-1">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Kemungkinan Stabil
+                    </span>
+                    <span className="font-mono-num">{scenarioData.stablePct}%</span>
+                  </div>
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-black/5">
+                    <div
+                      className="h-full bg-[#1E3A5F]"
+                      style={{ width: `${scenarioData.stablePct}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-[#15803D]/20 bg-[#15803D]/[0.04] p-3">
+                  <div className="flex items-center justify-between text-[11.5px] font-semibold text-[#15803D]">
+                    <span className="inline-flex items-center gap-1">
+                      <TrendingDown className="h-3.5 w-3.5" />
+                      Kemungkinan Turun
+                    </span>
+                    <span className="font-mono-num">{scenarioData.downPct}%</span>
+                  </div>
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-black/5">
+                    <div
+                      className="h-full bg-[#15803D]"
+                      style={{ width: `${scenarioData.downPct}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 text-[12.5px] text-[#666660] sm:grid-cols-2">
+                <div className="rounded-lg border border-black/[0.06] bg-[#FAF9F6] px-3.5 py-2.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#141413]">
+                    Jangka Pendek (1–3 Hari)
+                  </div>
+                  <p className="mt-1 leading-relaxed">{scenarioData.shortTermNote}</p>
+                </div>
+                <div className="rounded-lg border border-black/[0.06] bg-[#FAF9F6] px-3.5 py-2.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#141413]">
+                    Proyeksi Kewaspadaan (~10 Hari)
+                  </div>
+                  <p className="mt-1 leading-relaxed">{scenarioData.tenDayNote}</p>
+                </div>
+              </div>
+
+              {(item.isRegulatedRetail || item.retailPolicyNote) && (
+                <div className="flex items-start gap-2 rounded-lg border border-[#1E3A5F]/20 bg-[#1E3A5F]/[0.05] px-3.5 py-2.5 text-[12px] leading-relaxed text-[#141413]">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#1E3A5F]" />
+                  <div>
+                    <strong>Transparansi Kebijakan &amp; Acuan:</strong>{" "}
+                    {item.retailPolicyNote ??
+                      "Untuk BBM dan Oli, harga ritel tidak bergerak otomatis setiap menit seperti aset bursa, melainkan dipengaruhi kebijakan/penyesuaian berkala serta tekanan eksternal seperti harga minyak mentah dunia dan kurs USD/IDR—sehingga indikator pergerakan ditampilkan sebagai estimasi skenario kewaspadaan, bukan kepastian harga resmi."}
+                  </div>
+                </div>
+              )}
+
+              {!item.isRegulatedRetail && (
+                <div className="flex items-start gap-2 rounded-lg border border-black/[0.07] bg-[#FAF9F6] px-3.5 py-2 text-[11.5px] text-[#666660]">
+                  <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1E3A5F]" />
+                  <span>
+                    Indikator di atas merupakan estimasi skenario kewaspadaan berbasis tren historis dan tekanan distribusi, bukan kepastian harga resmi esok hari.
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
