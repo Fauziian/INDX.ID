@@ -49,19 +49,19 @@ export function StockFilterBar({
     },
     {
       id: "action-buy",
-      label: "Wajib Beli",
+      label: "INVEST (Beli)",
       count: counts.buyCount,
       tone: "active-green",
     },
     {
       id: "action-hold",
-      label: "Tahan (Hold)",
+      label: "HOLD (Tahan)",
       count: counts.holdCount,
       tone: "active-slate",
     },
     {
       id: "action-sell",
-      label: "Wajib Jual",
+      label: "SELL (Jual)",
       count: counts.sellCount,
       tone: "active-red",
     },

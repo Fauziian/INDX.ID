@@ -4,9 +4,14 @@ import React, { useEffect } from "react";
 import {
   AlertCircle,
   AlertTriangle,
+  BarChart3,
+  BookOpen,
+  Building2,
   CheckCircle2,
   Info,
+  Scale,
   ShieldAlert,
+  TrendingUp,
   X,
 } from "lucide-react";
 import { MarketMacroContext } from "@/types/price";
@@ -16,6 +21,11 @@ import {
   StockHealthCriterion,
   StockItem,
 } from "@/types/stock";
+import {
+  buildStockThreePillarAnalysis,
+  PillarStatus,
+  StockPillarMetric,
+} from "@/lib/engine/stock-decision-analysis";
 import { formatRupiah, formatTimestampWIB } from "@/lib/format";
 import {
   describeRelativeVolume,
@@ -23,6 +33,7 @@ import {
   formatStockPct,
   formatStockPrice,
   getActionBadgeStyle,
+  getDecisionMatrixLabel,
   getMarketConditionStyle,
 } from "./StockFormatters";
 import { StockTradingChart } from "./StockTradingChart";
@@ -142,7 +153,9 @@ export function StockHealthDrawer({
   if (!stock) return null;
 
   const actionStyle = getActionBadgeStyle(stock.actionRecommendation);
+  const decisionBadge = getDecisionMatrixLabel(stock.actionRecommendation);
   const condStyle = getMarketConditionStyle(stock.marketCondition);
+  const analysis = buildStockThreePillarAnalysis(stock);
   const chgColor =
     stock.changePct > 0.05
       ? "text-[#15803D]"
@@ -180,8 +193,11 @@ export function StockHealthDrawer({
                 {stock.marketConditionLabel}
               </span>
               <span
-                className={`rounded-md border px-2 py-0.5 text-[11px] font-bold ${actionStyle.badgeClass}`}
+                className={`font-mono-num rounded-md border px-2 py-0.5 text-[11px] font-bold tracking-wide ${actionStyle.badgeClass}`}
               >
+                {decisionBadge.shortText}
+              </span>
+              <span className="rounded-md border border-black/10 bg-[#F7F6F3] px-2 py-0.5 text-[11px] font-semibold text-[#141413]">
                 {stock.actionTierLabel}
               </span>
               <span className="text-black/20">•</span>
@@ -233,30 +249,41 @@ export function StockHealthDrawer({
             }}
           />
 
-          {/* 2. Kotak Aturan Keputusan + Target Profit & Stop Loss */}
+          {/* 2. Matriks Keputusan: INVEST / HOLD / SELL + Alasan & Syarat di Balik Keputusan */}
           <div
             className={`editorial-card overflow-hidden rounded-xl border-l-4 ${actionStyle.cardBorderClass}`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] bg-[#F6F5F2]/70 px-5 py-3.5">
               <div>
                 <div className="label-meta">
-                  ATURAN KEPUTUSAN INVESTOR • {passedCount}/
-                  {stock.actionRules.length} SYARAT LOLOS
+                  MATRIKS KEPUTUSAN INVESTOR • {passedCount}/
+                  {stock.actionRules.length} SYARAT TERPENUHI
                 </div>
-                <h3 className="mt-0.5 text-[15px] font-semibold text-[#141413]">
-                  Status: {stock.actionTierLabel}
-                </h3>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <span
+                    className={`font-mono-num rounded-md border px-2 py-0.5 text-[11px] font-bold ${actionStyle.badgeClass}`}
+                  >
+                    {analysis.decisionCode}
+                  </span>
+                  <h3 className="text-[15px] font-semibold text-[#141413]">
+                    {analysis.decisionTitle}
+                  </h3>
+                </div>
               </div>
               <span className="font-mono-num text-[11px] text-[#666660]">
                 Update: {formatTimestampWIB(stock.lastUpdatedAt)}
               </span>
             </div>
 
-            <div className="border-b border-black/[0.06] bg-white px-5 py-3.5">
-              <p className="text-[13.5px] leading-relaxed text-[#141413]">
-                {stock.plainReason}
+            <div className="space-y-3 border-b border-black/[0.06] bg-white px-5 py-4">
+              <p className="text-[13.5px] font-medium leading-relaxed text-[#141413]">
+                {analysis.decisionHeadline}
               </p>
-              <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="rounded-lg border border-[#1E3A5F]/20 bg-[#1E3A5F]/[0.04] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#141413]">
+                {analysis.strategyAdvice}
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <div className="rounded-lg border border-[#15803D]/20 bg-[#15803D]/[0.05] px-3 py-2 text-[12px]">
                   <span className="font-semibold text-[#15803D]">
                     Target Profit:{" "}
@@ -274,6 +301,51 @@ export function StockHealthDrawer({
                   </span>
                 </div>
               </div>
+
+              {/* Alasan & Syarat di Balik Keputusan */}
+              <div className="grid grid-cols-1 gap-3 pt-1 lg:grid-cols-3">
+                <div className="rounded-lg border border-[#15803D]/20 bg-[#15803D]/[0.03] p-3">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#15803D]">
+                    Poin Pendukung
+                  </div>
+                  <ul className="mt-1.5 space-y-1.5 text-[12px] leading-snug text-[#141413]">
+                    {analysis.decisionReasons.supportingPoints.map((pt, i) => (
+                      <li key={i} className="flex items-start gap-1.5">
+                        <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#15803D]" />
+                        <span>{pt}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="rounded-lg border border-[#B91C1C]/20 bg-[#B91C1C]/[0.03] p-3">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#B91C1C]">
+                    Poin Waspada &amp; Risiko
+                  </div>
+                  <ul className="mt-1.5 space-y-1.5 text-[12px] leading-snug text-[#141413]">
+                    {analysis.decisionReasons.warningPoints.map((pt, i) => (
+                      <li key={i} className="flex items-start gap-1.5">
+                        <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#B91C1C]" />
+                        <span>{pt}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="rounded-lg border border-[#1E3A5F]/20 bg-[#1E3A5F]/[0.03] p-3">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#1E3A5F]">
+                    Prasyarat Validasi Sinyal
+                  </div>
+                  <ul className="mt-1.5 space-y-1.5 text-[12px] leading-snug text-[#141413]">
+                    {analysis.decisionReasons.validationPrerequisites.map((pt, i) => (
+                      <li key={i} className="flex items-start gap-1.5">
+                        <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#1E3A5F]" />
+                        <span>{pt}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
             </div>
 
             <div className="divide-y divide-black/[0.06] bg-white">
@@ -281,6 +353,47 @@ export function StockHealthDrawer({
                 <RuleCheckRow key={rule.id} rule={rule} />
               ))}
             </div>
+          </div>
+
+          {/* 2A. Tiga Pilar Analisis Emiten / Saham */}
+          <div className="space-y-3">
+            <div className="px-0.5">
+              <div className="label-meta">ANALISIS TERSTRUKTUR PER EMITEN</div>
+              <h3 className="mt-0.5 text-[16px] font-semibold text-[#141413]">
+                Tiga Pilar Evaluasi: Fundamental, Valuasi &amp; Teknikal
+              </h3>
+            </div>
+
+            {/* Pilar 1: Kualitas Fundamental */}
+            <PillarCard
+              number="PILAR 1"
+              title="Kualitas Fundamental (Kesehatan Bisnis)"
+              icon={<Building2 className="h-4 w-4 text-[#1E3A5F]" />}
+              status={analysis.fundamental.status}
+              summary={analysis.fundamental.summary}
+              note={analysis.fundamental.sectorContextNote}
+              metrics={analysis.fundamental.metrics}
+            />
+
+            {/* Pilar 2: Valuasi & Margin of Safety */}
+            <PillarCard
+              number="PILAR 2"
+              title={`Valuasi Harga (${analysis.valuation.valuationBand}) & Margin of Safety`}
+              icon={<Scale className="h-4 w-4 text-[#1E3A5F]" />}
+              status={analysis.valuation.status}
+              summary={analysis.valuation.summary}
+              metrics={analysis.valuation.metrics}
+            />
+
+            {/* Pilar 3: Teknikal & Likuiditas */}
+            <PillarCard
+              number="PILAR 3"
+              title="Teknikal & Likuiditas (Momentum & Titik Pantau)"
+              icon={<TrendingUp className="h-4 w-4 text-[#1E3A5F]" />}
+              status={analysis.technical.status}
+              summary={analysis.technical.summary}
+              metrics={analysis.technical.metrics}
+            />
           </div>
 
           {/* 2B. Kalkulator Cut Loss & Target Profit Interaktif */}
@@ -335,16 +448,44 @@ export function StockHealthDrawer({
             </div>
           </div>
 
-          {/* 5. Catatan Edukasi */}
+          {/* 5. Ringkasan Edukasi Singkat Pemula & Disclaimer Riset */}
+          <div className="editorial-card overflow-hidden rounded-xl">
+            <div className="flex items-center gap-2 border-b border-black/[0.06] bg-[#F6F5F2]/70 px-5 py-3">
+              <BookOpen className="h-4 w-4 text-[#1E3A5F]" />
+              <div>
+                <div className="label-meta">PANDUAN RINGKAS PEMULA</div>
+                <h3 className="text-[14px] font-semibold text-[#141413]">
+                  Cara Membaca Rasio &amp; Menghindari Keputusan Ikut-Ikutan
+                </h3>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 bg-white p-4 sm:grid-cols-3 sm:px-5">
+              {analysis.beginnerTips.map((tip) => (
+                <div
+                  key={tip.title}
+                  className="rounded-lg border border-black/[0.07] bg-[#FAF9F6] p-3"
+                >
+                  <div className="text-[12px] font-semibold text-[#141413]">
+                    {tip.title}
+                  </div>
+                  <p className="mt-1 text-[11.5px] leading-relaxed text-[#666660]">
+                    {tip.description}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
           <div className="flex items-start gap-2.5 rounded-xl border border-black/[0.08] bg-white px-4 py-3.5 text-[12px] leading-relaxed text-[#666660]">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#1E3A5F]" />
             <div>
               <strong className="font-semibold text-[#141413]">
-                Catatan Edukasi:
+                Disclaimer Riset &amp; Edukasi:
               </strong>{" "}
-              Data, grafik, dan aturan sinyal di atas adalah alat bantu pantau
-              pasar serta edukasi manajemen risiko, bukan kepastian untung atau
-              ajakan mutlak untuk membeli maupun menjual efek tertentu.
+              Seluruh analisis Tiga Pilar, matriks keputusan (INVEST / HOLD / SELL),
+              estimasi nilai wajar, grafik, dan Kalkulator Cut Loss di INDX.ID bersifat
+              informasi dan alat bantu riset pasar — bukan saran investasi pasti,
+              ajakan mutlak membeli/menjual efek tertentu, maupun jaminan imbal hasil.
             </div>
           </div>
         </div>
@@ -439,6 +580,101 @@ function ChecklistRow({ criterion }: { criterion: StockHealthCriterion }) {
       </div>
       <div className="font-mono-num shrink-0 text-right text-[12.5px] font-semibold text-[#141413]">
         {criterion.metricDisplay}
+      </div>
+    </div>
+  );
+}
+
+function PillarCard({
+  number,
+  title,
+  icon,
+  status,
+  summary,
+  note,
+  metrics,
+}: {
+  number: string;
+  title: string;
+  icon: React.ReactNode;
+  status: PillarStatus;
+  summary: string;
+  note?: string;
+  metrics: StockPillarMetric[];
+}) {
+  const statusPill =
+    status === "good"
+      ? {
+          text: "Kondisi Sehat",
+          cls: "border-[#15803D]/25 bg-[#15803D]/10 text-[#15803D]",
+        }
+      : status === "risk"
+      ? {
+          text: "Perlu Waspada",
+          cls: "border-[#B91C1C]/25 bg-[#B91C1C]/10 text-[#B91C1C]",
+        }
+      : {
+          text: "Moderat / Netral",
+          cls: "border-[#1E3A5F]/25 bg-[#1E3A5F]/10 text-[#1E3A5F]",
+        };
+
+  return (
+    <div className="editorial-card overflow-hidden rounded-xl">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] bg-[#F6F5F2]/70 px-5 py-3">
+        <div className="flex items-center gap-2">
+          {icon}
+          <div>
+            <div className="label-meta">{number}</div>
+            <h4 className="text-[14px] font-semibold text-[#141413]">{title}</h4>
+          </div>
+        </div>
+        <span
+          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusPill.cls}`}
+        >
+          {statusPill.text}
+        </span>
+      </div>
+
+      <div className="space-y-3 bg-white p-4 sm:px-5">
+        <p className="text-[12.5px] leading-relaxed text-[#141413]">{summary}</p>
+        {note && (
+          <div className="flex items-start gap-2 rounded-lg border border-black/[0.07] bg-[#FAF9F6] px-3 py-2 text-[11.5px] leading-relaxed text-[#666660]">
+            <BarChart3 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1E3A5F]" />
+            <span>{note}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          {metrics.map((m) => {
+            const dotCls =
+              m.status === "good"
+                ? "bg-[#15803D]"
+                : m.status === "risk"
+                ? "bg-[#B91C1C]"
+                : "bg-[#1E3A5F]";
+            return (
+              <div
+                key={m.label}
+                className="flex items-start justify-between gap-3 rounded-lg border border-black/[0.07] bg-[#FAF9F6]/70 px-3 py-2.5"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotCls}`} />
+                    <span className="text-[12px] font-semibold text-[#141413]">
+                      {m.label}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-[11px] leading-snug text-[#666660]">
+                    {m.benchmarkOrContext}
+                  </div>
+                </div>
+                <div className="font-mono-num shrink-0 text-right text-[12px] font-semibold text-[#141413]">
+                  {m.value}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

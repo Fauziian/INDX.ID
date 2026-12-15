@@ -80,10 +80,10 @@ export function StockCutLossCalculator({
           <Calculator className="h-4 w-4 text-[#1E3A5F]" />
           <div>
             <div className="label-meta">
-              KALKULATOR CUT LOSS &amp; TARGET PROFIT (ANTI-RUGI BESAR)
+              ALAT BANTU MANAJEMEN RISIKO &amp; KALKULATOR CUT LOSS
             </div>
             <h3 className="mt-0.5 text-[15px] font-semibold text-[#141413]">
-              Simulasi Batas Jual Aman ({stock.symbol})
+              Simulasi Modal, Stop Loss &amp; Target Profit ({stock.symbol})
             </h3>
           </div>
         </div>
@@ -109,7 +109,7 @@ export function StockCutLossCalculator({
             />
           </label>
 
-          <label className="block">
+          <div className="block">
             <span className="label-meta block">
               Jumlah ({isIdx ? "Lot (100 lbr/lot)" : "Lembar"})
             </span>
@@ -121,7 +121,23 @@ export function StockCutLossCalculator({
               onChange={(e) => setQtyInput(e.target.value)}
               className="font-mono-num mt-1.5 h-10 w-full rounded-lg border border-black/15 bg-[#FAF9F6] px-3 text-[13.5px] font-semibold text-[#141413] focus:border-[#1E3A5F] focus:bg-white focus:outline-none"
             />
-          </label>
+            <div className="mt-1.5 flex gap-1">
+              {(isIdx ? [5, 10, 25, 50] : [5, 10, 25, 50]).map((presetQty) => (
+                <button
+                  key={presetQty}
+                  type="button"
+                  onClick={() => setQtyInput(String(presetQty))}
+                  className={`font-mono-num rounded border px-1.5 py-0.5 text-[10.5px] font-semibold ${
+                    Number(qtyInput) === presetQty
+                      ? "border-[#1E3A5F] bg-[#1E3A5F] text-white"
+                      : "border-black/10 bg-[#F7F6F3] text-[#666660] hover:text-[#141413]"
+                  }`}
+                >
+                  {presetQty}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div>
             <span className="label-meta block">Batas Cut Loss (%)</span>
@@ -219,7 +235,7 @@ export function StockCutLossCalculator({
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <div className="rounded-lg border border-black/[0.08] bg-[#FAF9F6] p-4">
             <div className="label-meta">
-              Modal &amp; Nilai Sekarang ({qty} {unitName})
+              Modal Masuk &amp; Estimasi Posisi ({qty} {unitName} / {totalShares.toLocaleString("id-ID")} lbr)
             </div>
             <div className="font-mono-num mt-1.5 text-[15px] font-semibold text-[#141413]">
               Modal: {formatMoney(totalCost)}

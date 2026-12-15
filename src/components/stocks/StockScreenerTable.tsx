@@ -7,6 +7,7 @@ import {
   formatStockPct,
   formatStockPrice,
   getActionBadgeStyle,
+  getDecisionMatrixLabel,
   getMarketConditionStyle,
 } from "./StockFormatters";
 
@@ -57,6 +58,9 @@ export function StockScreenerTable({
           <tbody className="divide-y divide-black/[0.06]">
             {items.map((stock) => {
               const actionStyle = getActionBadgeStyle(
+                stock.actionRecommendation
+              );
+              const decisionBadge = getDecisionMatrixLabel(
                 stock.actionRecommendation
               );
               const condStyle = getMarketConditionStyle(stock.marketCondition);
@@ -150,9 +154,9 @@ export function StockScreenerTable({
                     <div className="flex flex-col items-start justify-between gap-2 lg:flex-row lg:items-center">
                       <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2.5">
                         <span
-                          className={`tactile-pill inline-flex shrink-0 items-center rounded-md border px-2.5 py-1 text-[11.5px] font-bold whitespace-nowrap ${actionStyle.badgeClass}`}
+                          className={`tactile-pill font-mono-num inline-flex shrink-0 items-center rounded-md border px-2 py-1 text-[11px] font-bold tracking-wide whitespace-nowrap ${actionStyle.badgeClass}`}
                         >
-                          {stock.actionTierLabel}
+                          {decisionBadge.shortText}
                         </span>
                         <span className="text-[13px] leading-snug text-[#666660]">
                           {stock.plainReason}
@@ -167,7 +171,7 @@ export function StockScreenerTable({
                         }}
                         className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#1E3A5F]/20 bg-white px-2.5 py-1 text-[11.5px] font-semibold text-[#1E3A5F] transition-colors hover:border-[#1E3A5F] hover:bg-[#1E3A5F] hover:text-white"
                       >
-                        <span>Cek alasan &amp; syarat</span>
+                        <span>Analisis &amp; Syarat</span>
                         <ArrowRight className="h-3 w-3" />
                       </button>
                     </div>

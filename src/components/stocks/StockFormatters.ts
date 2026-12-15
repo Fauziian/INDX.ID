@@ -130,6 +130,15 @@ export function getActionBadgeStyle(action: StockActionRecommendation): {
   };
 }
 
+export function getDecisionMatrixLabel(action: StockActionRecommendation): {
+  code: "INVEST" | "HOLD" | "SELL";
+  shortText: string;
+} {
+  if (action === "BUY") return { code: "INVEST", shortText: "INVEST • BELI" };
+  if (action === "HOLD") return { code: "HOLD", shortText: "HOLD • TAHAN" };
+  return { code: "SELL", shortText: "SELL • JUAL" };
+}
+
 export function getMarketConditionStyle(condition: StockMarketCondition): string {
   if (condition === "uptrend") {
     return "text-[#15803D] bg-[#15803D]/[0.08] border-[#15803D]/20";
